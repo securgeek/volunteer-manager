@@ -362,6 +362,66 @@ def test_rate_limit_per_minute_and_hour(signed_in, graph_calls):
     assert _send(r)[0] == 202
 
 
+class _SlowGraph:
+    """A Graph stand-in that holds each send until released, counting how many overlap."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.in_flight = 0
+        self.peak = 0
+        self.release = threading.Event()
+
+    def send(self, to, subject, body):
+        with self.lock:
+            self.in_flight += 1
+            self.peak = max(self.peak, self.in_flight)
+        self.release.wait(5)
+        with self.lock:
+            self.in_flight -= 1
+
+
+def test_no_more_than_max_concurrent_sends_reach_graph(signed_in, monkeypatch):
+    # Graph refuses a 5th concurrent request per mailbox (MailboxConcurrency).
+    monkeypatch.setenv("RELAY_MAX_CONCURRENT", "2")
+    cfg = relay.Config()
+    graph = _SlowGraph()
+    r = relay.Relay(cfg, graph=graph, limiter=relay.RateLimiter(per_min=100, per_hour=100),
+                    slot_wait=5)
+    results = []
+    threads = [threading.Thread(target=lambda: results.append(_send(r)[0])) for _ in range(6)]
+    for t in threads:
+        t.start()
+    for _ in range(100):                     # wait until two sends are held inside Graph
+        if graph.in_flight == 2:
+            break
+        threading.Event().wait(0.01)
+    assert graph.in_flight == 2
+    graph.release.set()
+    for t in threads:
+        t.join(10)
+    assert graph.peak == 2
+    assert results == [202] * 6               # the rest waited for a slot, then went
+
+
+def test_a_send_that_gets_no_slot_is_a_429_and_spends_no_rate_limit(signed_in, monkeypatch):
+    monkeypatch.setenv("RELAY_MAX_CONCURRENT", "1")
+    cfg = relay.Config()
+    graph = _SlowGraph()
+    limiter = relay.RateLimiter(per_min=100, per_hour=100)
+    r = relay.Relay(cfg, graph=graph, limiter=limiter, slot_wait=0.05)
+    first = threading.Thread(target=lambda: _send(r))
+    first.start()
+    for _ in range(100):
+        if graph.in_flight == 1:
+            break
+        threading.Event().wait(0.01)
+    status, body = _send(r)
+    graph.release.set()
+    first.join(10)
+    assert status == 429 and "in progress" in body["error"]
+    assert len(limiter.sent) == 1             # only the send that went through counted
+
+
 def test_rejected_requests_do_not_spend_the_rate_limit(signed_in, graph_calls):
     r = relay.Relay(signed_in, limiter=relay.RateLimiter(per_min=1, per_hour=10))
     assert _send(r, token="wrong")[0] == 401

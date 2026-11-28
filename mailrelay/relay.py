@@ -78,7 +78,7 @@ class Config:
 
     Needs `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `MAIL_RELAY_TOKEN` (32 characters or more),
     `RELAY_MAILBOX` and `MAIL_SENDER` (one plain address). Optional: `RELAY_STATE_DIR` (`/state`), `RELAY_PORT` (5002),
-    `RELAY_RATE_PER_MIN` (20) and `RELAY_RATE_PER_HOUR` (300).
+    `RELAY_RATE_PER_MIN` (20), `RELAY_RATE_PER_HOUR` (300) and `RELAY_MAX_CONCURRENT` (2).
 
     Raises:
         ConfigError: When a required setting is missing, the token is too short, or
@@ -98,6 +98,9 @@ class Config:
         # Graph allows 30 messages a minute per mailbox; stay under it.
         self.rate_per_min  = int(os.getenv("RELAY_RATE_PER_MIN", "20"))
         self.rate_per_hour = int(os.getenv("RELAY_RATE_PER_HOUR", "300"))
+        # Graph allows 4 concurrent requests per app and mailbox, and refuses the rest with
+        # MailboxConcurrency. 2 leaves room for anything else sending from that mailbox.
+        self.max_concurrent = max(1, int(os.getenv("RELAY_MAX_CONCURRENT", "2")))
 
         missing = [n for n, v in (("GRAPH_TENANT_ID", self.tenant_id),
                                   ("GRAPH_CLIENT_ID", self.client_id),
@@ -143,6 +146,43 @@ class RateLimiter:
                 return False
             self.sent.append(now)
             return True
+
+
+class SendSlots:
+    """At most `size` sends in Graph at once; the rest wait their turn, up to a timeout.
+
+    Graph allows 4 concurrent requests per app and mailbox and refuses the rest with
+    MailboxConcurrency, which a retry after Retry-After doesn't reliably clear.
+
+    Args:
+        size: How many sends may be in progress together.
+    """
+
+    def __init__(self, size: int):
+        self.size = size
+        self.busy = 0
+        self.cond = threading.Condition()
+
+    def take(self, timeout: float) -> bool:
+        """Wait for a slot and hold it. Every True must be followed by one `give_back()`.
+
+        Args:
+            timeout: Seconds to wait for one.
+
+        Returns:
+            True with a slot held; False if none came free in time.
+        """
+        with self.cond:
+            if not self.cond.wait_for(lambda: self.busy < self.size, timeout):
+                return False
+            self.busy += 1
+            return True
+
+    def give_back(self) -> None:
+        """Release a slot taken with `take()`, and wake one waiting send."""
+        with self.cond:
+            self.busy -= 1
+            self.cond.notify()
 
 
 def _error_body(exc: urllib.error.HTTPError) -> dict:
@@ -397,13 +437,18 @@ class Relay:
         graph: The Graph client. Defaults to a real one; tests pass a fake.
         limiter: The rate limiter. Defaults to one built from `cfg`.
         clock: The time source for the limiter.
+        slot_wait: Seconds a send waits for one of the `cfg.max_concurrent` Graph slots
+            before it is refused with a 429. Well under the portal's 30 s timeout.
     """
 
-    def __init__(self, cfg: Config, graph=None, limiter=None, clock=time.time):
+    def __init__(self, cfg: Config, graph=None, limiter=None, clock=time.time,
+                 slot_wait: float = 10.0):
         self.cfg = cfg
         self.graph = graph or Graph(cfg)
         self.limiter = limiter or RateLimiter(cfg.rate_per_min, cfg.rate_per_hour)
         self.clock = clock
+        self.slots = SendSlots(cfg.max_concurrent)
+        self.slot_wait = slot_wait
 
     def authorized(self, header: str) -> bool:
         """Check the caller's bearer token, in constant time.
@@ -436,24 +481,32 @@ class Relay:
         except ValueError as exc:  # json.JSONDecodeError is a ValueError too
             return 400, {"error": str(exc) if not isinstance(exc, json.JSONDecodeError)
                          else "body must be JSON"}
-        if not self.limiter.allow(self.clock()):
-            log.warning("send refused: rate limit")
-            return 429, {"error": "rate limit exceeded"}
-        mid = uuid.uuid4().hex
+        # The slot first, so a send that never gets one doesn't spend the rate limit.
+        if not self.slots.take(self.slot_wait):
+            log.warning("send refused: %d sends already in progress", self.cfg.max_concurrent)
+            return 429, {"error": "too many sends in progress"}
         try:
-            self.graph.send(to, subject, body)
-        except SignInRequired as exc:
-            log.error("send %s failed: %s", mid, exc)
-            return 503, {"error": str(exc), "id": mid}
-        except MailError as exc:
-            log.error("send %s failed: %s", mid, exc)
-            return 502, {"error": str(exc), "id": mid}
-        except OSError as exc:  # DNS, connection refused, timeout
-            log.error("send %s failed: %s", mid, type(exc).__name__)
-            return 502, {"error": f"could not reach Microsoft: {type(exc).__name__}", "id": mid}
-        # Logs carry an id, never the address — the same rule as the portal's audit log.
-        log.info("send %s ok", mid)
-        return 202, {"sent": True, "id": mid}
+            if not self.limiter.allow(self.clock()):
+                log.warning("send refused: rate limit")
+                return 429, {"error": "rate limit exceeded"}
+            mid = uuid.uuid4().hex
+            try:
+                self.graph.send(to, subject, body)
+            except SignInRequired as exc:
+                log.error("send %s failed: %s", mid, exc)
+                return 503, {"error": str(exc), "id": mid}
+            except MailError as exc:
+                log.error("send %s failed: %s", mid, exc)
+                return 502, {"error": str(exc), "id": mid}
+            except OSError as exc:  # DNS, connection refused, timeout
+                log.error("send %s failed: %s", mid, type(exc).__name__)
+                return 502, {"error": f"could not reach Microsoft: {type(exc).__name__}",
+                             "id": mid}
+            # Logs carry an id, never the address — the same rule as the portal's audit log.
+            log.info("send %s ok", mid)
+            return 202, {"sent": True, "id": mid}
+        finally:
+            self.slots.give_back()
 
 
 class Handler(BaseHTTPRequestHandler):

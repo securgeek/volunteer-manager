@@ -74,8 +74,9 @@ Used with `MAIL_BACKEND=relay`. Setup is in [Graph mail setup](graph-mail-setup.
 | `MAIL_SENDER` | mailrelay | none | The From address of everything the relay sends, e.g. `volunteers@example.org`, usually a Microsoft 365 group. **Required**: the relay won't start without it, or with anything but one plain address. Set here rather than in the app because it's tied to the tenant's Send As permission, and a request can never change it. |
 
 The relay also reads `RELAY_PORT` (5002), `RELAY_STATE_DIR` (`/state`),
-`RELAY_RATE_PER_MIN` (20) and `RELAY_RATE_PER_HOUR` (300). compose doesn't pass them, so
-they keep those defaults.
+`RELAY_RATE_PER_MIN` (20), `RELAY_RATE_PER_HOUR` (300) and `RELAY_MAX_CONCURRENT` (2, the
+sends in Graph at once; Graph allows 4 per mailbox). compose doesn't pass them, so they keep
+those defaults.
 
 ## Frontend
 

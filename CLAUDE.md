@@ -21,6 +21,8 @@ BSides/
 ├── postgres/         ← Dockerfile: postgres:18-alpine + apk upgrade, gosu removed, runs as uid 70
 ├── tools/vol_mail/   ← Standalone schedule mailer, run on an organizer's machine (no container)
 ├── tools/gather-screenshots/ ← Retakes the README screenshots on a throwaway demo stack (bsides-demo, ports 18080/18082)
+├── tools/portal_loadtest/ ← Load-tests the portal: simulated volunteers sign up end to end (MAIL_BACKEND=file);
+│                       testbed.sh is a throwaway stack (bsides-load, ports 18180/18182). Stdlib only
 ├── CHANGELOG.md      ← What changed per release; add to Unreleased as changes land. The docs
 │                       site's Changelog page includes it (docs/changelog.md, pymdownx.snippets)
 ├── docs/             ← MkDocs site: getting started, organizer guide, operations, services, export API, diagrams, quality & security, code reference

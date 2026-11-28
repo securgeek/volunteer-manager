@@ -86,8 +86,13 @@ The partial-unique index on `email_hmac` **is** the duplicate-signup guarantee. 
 only UX; the index is what holds when two people submit the same address in the same second.
 
 Outbound mail goes through `mailer.py`: `MAIL_BACKEND` is `file` (tests, dev), `smtp`, or
-`relay`. `relay` posts `{to, subject, body}` to the `mailrelay` container, which alone holds
-the Microsoft Graph credentials and sends plain text as its `MAIL_SENDER` (see
+`relay`. `Mailer.send` raises `MailError` for every failure, whatever the backend (SMTP and socket
+errors are wrapped, by type only: their text can carry the address). **A send blocks for as long
+as Graph takes, so it never runs on the event loop:** `request_link` and `check_email` stay
+`async` only for the response floor and do their work in `run_in_threadpool`;
+`send_admin_mail` is a plain `def`. A `MailError` there is a 503 with `Retry-After`
+(`auth.mail_busy()`), which the pages show. `relay` posts `{to, subject, body}` to the
+`mailrelay` container, which alone holds the Microsoft Graph credentials and sends plain text as its `MAIL_SENDER` (see
 `mailrelay/CLAUDE.md`; tenant setup in `docs/operations/graph-mail-setup.md`). Don't bring the Graph
 credentials back into this process. `python mailer.py --test <address>` sends one message
 with the current settings.

@@ -293,6 +293,66 @@ def test_request_link_generic_copy_when_disclosure_is_off(app_env, client):
     assert r.json()["sent"] is True and "known" not in r.json()
 
 
+def _fake_send(monkeypatch, error=None):
+    """Replace Mailer.send. Records, for each send, whether it ran on the event loop."""
+    import asyncio
+
+    import mailer
+    on_loop = []
+
+    def send(self, to_addr, subject, text, html=None):
+        try:
+            asyncio.get_running_loop()
+            on_loop.append(True)
+        except RuntimeError:          # no loop in this thread: a worker thread
+            on_loop.append(False)
+        if error:
+            raise error
+        return "id-1"
+
+    monkeypatch.setattr(mailer.Mailer, "send", send)
+    return on_loop
+
+
+def test_request_link_sends_off_the_event_loop(app_env, client, monkeypatch):
+    """A send blocks for as long as Graph takes; on the loop it would stall every request."""
+    _add_volunteer(app_env)
+    on_loop = _fake_send(monkeypatch)
+    r = client.post("/api/portal/request_link", data={"email": "jim@example.com"})
+    assert r.status_code == 200 and r.json()["sent"] is True
+    assert on_loop == [False]
+
+
+def test_request_link_mail_failure_is_a_503_the_page_can_show(app_env, client, monkeypatch):
+    import mailer
+    _add_volunteer(app_env)
+    _fake_send(monkeypatch, mailer.MailError("mail relay returned 429: rate limit exceeded"))
+    r = client.post("/api/portal/request_link", data={"email": "jim@example.com"})
+    assert r.status_code == 503
+    assert r.headers["retry-after"] == "60"
+    assert "try again in a minute" in r.json()["detail"]
+    conn = _conn(app_env)
+    rows = conn.execute("SELECT action, actor_vol_id, detail FROM portal_audit "
+                        "WHERE action LIKE 'request_link.%'").fetchall()
+    conn.close()
+    assert [(r["action"], r["actor_vol_id"]) for r in rows] == [("request_link.mail_failed", "1042")]
+    assert "429" in rows[0]["detail"] and "@" not in rows[0]["detail"]
+
+
+def test_the_response_floor_holds_when_the_send_fails(app_env, client, monkeypatch):
+    import time
+
+    import mailer
+    from config import settings
+    _add_volunteer(app_env)
+    _fake_send(monkeypatch, mailer.MailError("mail relay unreachable"))
+    monkeypatch.setattr(settings, "response_floor_ms", 200)
+    started = time.monotonic()
+    r = client.post("/api/portal/request_link", data={"email": "jim@example.com"})
+    assert r.status_code == 503
+    assert time.monotonic() - started >= 0.2
+
+
 @pytest.mark.parametrize("t", [
     '"><script>alert(1)</script>', "abc' onmouseover='x", "</form><img src=x onerror=alert(1)>",
     "a" * 300, "short",
@@ -923,6 +983,34 @@ def test_relay_errors_name_the_cause_but_not_the_recipient(monkeypatch):
 
 
 # ── the audit log must never contain an address ────────────────────────────────
+
+def test_a_relay_timeout_is_a_mail_error(monkeypatch):
+    """A timeout reading the reply is a bare TimeoutError, not a URLError."""
+    m = _relay_mailer(monkeypatch, [], error=TimeoutError("timed out"))
+    import mailer          # after _relay_mailer, which imports it fresh
+    with pytest.raises(mailer.MailError, match="TimeoutError"):
+        m.send_login_link("vol@example.com", "TOKEN123", "login")
+
+
+def test_an_smtp_failure_is_a_mail_error_without_the_address(monkeypatch):
+    import smtplib
+    monkeypatch.setenv("PORTAL_SKIP_CONFIG", "1")
+    monkeypatch.setenv("MAIL_BACKEND", "smtp")
+    for mod in ("config", "mailer"):
+        sys.modules.pop(mod, None)
+    import config
+    import mailer
+
+    def refuse(*a, **kw):
+        raise smtplib.SMTPRecipientsRefused({"secret.person@example.com": (550, b"no")})
+
+    monkeypatch.setattr(mailer.smtplib, "SMTP", refuse)
+    m = mailer.Mailer(config.load(require_secrets=False))
+    with pytest.raises(mailer.MailError) as exc:
+        m.send("secret.person@example.com", "Hi", "text")
+    assert "SMTPRecipientsRefused" in str(exc.value)
+    assert "secret.person" not in str(exc.value)
+
 
 def test_audit_log_records_actions_not_addresses(app_env, client):
     _add_volunteer(app_env)

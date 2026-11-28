@@ -41,6 +41,10 @@ signed in or sign-in expired (fixed by `relay.py login`). `GET /health` reports 
 - The rate limit (`RELAY_RATE_PER_MIN` 20, `RELAY_RATE_PER_HOUR` 300) bounds what a
   compromised portal can send. Graph's own cap is 30 a minute per mailbox. It counts only
   requests that pass auth and validation, and it's in-memory, so a restart resets it.
+- **At most `RELAY_MAX_CONCURRENT` (2) sends are in Graph at once** (`SendSlots`). Graph
+  allows 4 concurrent requests per app and mailbox and refuses the rest (MailboxConcurrency),
+  and other tools may send from the same mailbox. A send waits up to 10 s for a slot, then
+  gets a 429; it takes the slot before the rate limit, so one that never ran spends nothing.
 - **The refresh token rotates.** Microsoft returns a new one on every refresh, and
   `TokenStore.write` saves it atomically with mode 0600. The file is re-read on every
   refresh, not cached, so a `login` in another process takes effect without a restart.

@@ -31,7 +31,7 @@ or take the credential.
 | 400 | The message failed validation. |
 | 401 | Wrong or missing token. |
 | 411, 413, 415 | No length, too large, or not JSON. |
-| 429 | Over the rate limit: 20 a minute and 300 an hour. Graph's own cap is 30 a minute. |
+| 429 | Over the rate limit (20 a minute, 300 an hour; Exchange's own cap is 30 a minute), or no send slot came free within 10 s. At most 2 sends are in Graph at once, under its limit of 4 concurrent requests per mailbox. |
 | 502 | Graph or the network failed. The error carries Graph's code, never the address. |
 | 503 | Not signed in, or the sign-in expired. Run `relay.py login`. |
 

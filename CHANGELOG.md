@@ -23,6 +23,26 @@ In short:
   scanner, for a volunteer without their schedule email. Each match lists their shifts with
   whether each is checked in (kept live, including check-ins at another desk), marks the one
   starting nearest now as **Next**, and checks in with the same early/late confirm as a scan.
+- **Portal load test** (`tools/portal_loadtest/`). Simulated volunteers, 200 by default, each
+  complete a whole application at once (landing page to `/me`), with their own cookies and
+  client address, so the real rate limits stay on. Needs `MAIL_BACKEND=file`; the magic links
+  are read from the portal's mail files. Reports latency per request, failures, and a list of
+  the test volunteers that `cleanup` purges. `testbed.sh` runs it on a throwaway local stack;
+  the README has the checklist for the real system.
+
+### Fixed
+- **A slow mail send no longer stalls the volunteer portal.** Sending a sign-in or signup
+  link ran on the portal's only event loop, so every other volunteer's request waited while
+  Microsoft Graph answered (up to 30 s if it hung). Those sends, and the scheduler's admin
+  mail, now run in the thread pool.
+- **A failed send says so.** When the mail relay refuses or fails a sign-in or signup link
+  (over its rate limit, busy, or Microsoft unreachable), the volunteer sees "We couldn't send
+  the email just now. Please try again in a minute." (a 503 with `Retry-After: 60`) instead of
+  a blank error. The portal audit log records `request_link.mail_failed` /
+  `signup.check_email.mail_failed`.
+- **The mail relay sends at most 2 messages to Graph at once** (`RELAY_MAX_CONCURRENT`).
+  Graph allows 4 concurrent requests per mailbox and refuses the rest; a send that waits more
+  than 10 s for a slot is a 429, which the portal shows as the message above.
 
 ### Changes
 - The PostgreSQL image is built here (`postgres/Dockerfile`) from `postgres:18-alpine`: it

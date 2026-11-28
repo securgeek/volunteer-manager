@@ -38,6 +38,7 @@ run_suite() {
 run_suite "portal"    portal/    "$@"
 run_suite "scheduler" backend/   "$@"
 run_suite "vol_mail"  tools/vol_mail/ "$@"   # imports backend/email_render; own process like the others
+run_suite "portal_loadtest" tools/portal_loadtest/ "$@"   # serves the portal app; its own process
 
 echo
 echo "─── frontend input rules ────────────────────────────────────────────────────"

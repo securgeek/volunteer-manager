@@ -917,9 +917,11 @@ async def push_content(body: bytes = Depends(verified_body),
     return _record_op(conn, op_id, {"ok": True})
 
 
+# A plain def, not async: FastAPI then runs it in the thread pool, so the mail send (as long
+# as Graph takes) doesn't stall every other portal request on the event loop.
 @router.post("/api/sync/send_admin_mail")
-async def send_admin_mail(body: bytes = Depends(verified_body),
-                          conn: sqlite3.Connection = Depends(db.get_db)):
+def send_admin_mail(body: bytes = Depends(verified_body),
+                    conn: sqlite3.Connection = Depends(db.get_db)):
     """Mail an admin invite, password reset, volunteer signup invite or security alert for
     the scheduler.
 

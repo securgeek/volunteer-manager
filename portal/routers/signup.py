@@ -30,6 +30,7 @@ import time
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 
 import clock
 import db
@@ -38,9 +39,9 @@ import security
 import signup_fields
 import validation
 from config import settings
-from mailer import Mailer
+from mailer import Mailer, MailError
 from routers.auth import (EDITABLE_STATUSES, is_live, _app_title, _client_ip, _floor, _issue_token, _ua,
-                          get_session, me_payload, require_volunteer)
+                          get_session, mail_busy, me_payload, require_volunteer)
 
 # Every route here is held to validation.py's strict rules (unknown fields, wrong types,
 # characters and lengths the pages can't send).
@@ -386,21 +387,47 @@ async def check_email(request: Request, email: str = Form(...), invite: str = Fo
     signup is closed and rides along on the mailed link; it isn't consumed until submit.
 
     Discloses whether an address is registered — deliberately (vol_signup.md §10) — and is
-    rate limited and response-floored like request_link.
+    rate limited and response-floored like request_link. Like request_link, the work runs in
+    the thread pool so a slow mail send doesn't stall the rest of the portal.
 
     Args:
         request: The incoming request, for the rate limit's client address.
         email: The address as typed.
         invite: An early-access token, or blank.
         conn: The database connection.
+
+    Returns:
+        What `_check_email` returns.
     """
     started = time.monotonic()
-    ip, ua = _client_ip(request), _ua(request)
+    try:
+        return await run_in_threadpool(_check_email, conn, email, invite,
+                                       _client_ip(request), _ua(request))
+    finally:
+        await _floor(started)
+
+
+def _check_email(conn: sqlite3.Connection, email: str, invite: str, ip: str, ua: str) -> dict:
+    """The body of `check_email`, off the event loop.
+
+    Args:
+        conn: The database connection.
+        email: The address as typed.
+        invite: An early-access token, or blank.
+        ip: The client address, for the rate limit and the token row.
+        ua: The client's user agent, for the token row.
+
+    Returns:
+        The response body.
+
+    Raises:
+        HTTPException: 400 not an address, 429 over the rate limit, 409 closed or invite
+            gone, 503 when the mail couldn't be sent.
+    """
     email, problem = validation.check("email", email, required=True)
     if invite and not validation.TOKEN.match(invite):
         validation.anomaly("token", "invite")
     if problem:
-        await _floor(started)
         if problem[0] == "anomaly":
             validation.anomaly(problem[1], "email")
         raise HTTPException(status_code=400, detail="That doesn't look like an email address.")
@@ -408,35 +435,32 @@ async def check_email(request: Request, email: str = Form(...), invite: str = Fo
 
     if not ratelimit.check(conn, "signup_email", ip, addr_hash,
                            settings.rate_per_min, settings.rate_per_hour):
-        await _floor(started)
         raise HTTPException(status_code=429, detail="Too many attempts. Try again shortly.")
     # Registered first: someone already signed up should be told to sign in, even when
     # signup is closed or full.
     if conn.execute("SELECT 1 FROM volunteers WHERE email_hmac = ?", (addr_hash,)).fetchone():
         db.audit(conn, "signup.check_email.registered")
-        await _floor(started)
         return {"registered": True, "sent": False,
                 "detail": "That address is already signed up. Sign in with it instead."}
     inv = _invite_by_token(conn, invite)
     invite_id = inv["invite_id"] if _invite_status(inv) == "valid" else None
-    try:
-        if invite and not invite_id and signup_state(conn) == "closed":
-            raise HTTPException(status_code=409, detail=INVITE_GONE)
-        _require_open(conn, invited=bool(invite_id))
-    except HTTPException:
-        await _floor(started)
-        raise
+    if invite and not invite_id and signup_state(conn) == "closed":
+        raise HTTPException(status_code=409, detail=INVITE_GONE)
+    _require_open(conn, invited=bool(invite_id))
 
     pubkey = db.kv_get(conn, "email_pubkey")
     if not pubkey:   # closed for want of a key: an invite can't help, addresses can't be stored
-        await _floor(started)
         raise HTTPException(status_code=409, detail="Signups aren't open right now.")
+    # The token stays if the send fails: nobody has the link, and the next try replaces it.
     token = _issue_token(conn, "signup", None, addr_hash,
                          security.encrypt_email(pubkey, email),
                          security.pubkey_fingerprint(pubkey), ip, ua, invite_id=invite_id)
-    Mailer(settings).send_login_link(email, token, "signup", _app_title(conn))
+    try:
+        Mailer(settings).send_login_link(email, token, "signup", _app_title(conn))
+    except MailError as exc:
+        db.audit(conn, "signup.check_email.mail_failed", detail=str(exc)[:200])
+        raise mail_busy() from None
     db.audit(conn, "signup.check_email.sent", detail="invite" if invite_id else "")
-    await _floor(started)
     return {"registered": False, "sent": True,
             "detail": "Check your inbox for a link to continue signing up."}
 

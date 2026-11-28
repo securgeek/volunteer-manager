@@ -16,6 +16,7 @@ import time
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
 
 import clock
@@ -24,7 +25,7 @@ import ratelimit
 import security
 import validation
 from config import settings
-from mailer import Mailer
+from mailer import Mailer, MailError
 
 # Every route here is held to validation.py's strict rules.
 router = APIRouter(dependencies=[Depends(validation.strict_request)])
@@ -178,6 +179,20 @@ def require_volunteer(session: Optional[sqlite3.Row] = Depends(get_session)) -> 
 
 # ── endpoints ─────────────────────────────────────────────────────────────────
 
+# Shown when the mail relay refuses or fails a send: over its rate or concurrency limit, or
+# Microsoft unreachable. A 503 with this detail, not a 500, so the page can say it.
+MAIL_BUSY = "We couldn't send the email just now. Please try again in a minute."
+
+
+def mail_busy() -> HTTPException:
+    """The 503 for a send that failed, with a Retry-After the volunteer pages can honour.
+
+    Returns:
+        The exception to raise.
+    """
+    return HTTPException(status_code=503, detail=MAIL_BUSY, headers={"Retry-After": "60"})
+
+
 @router.post("/api/portal/request_link")
 async def request_link(request: Request, email: str = Form(...),
                        conn: sqlite3.Connection = Depends(db.get_db)):
@@ -188,13 +203,41 @@ async def request_link(request: Request, email: str = Form(...),
     is told, rather than left watching an inbox that will never fill. Flip
     `portal_login_disclose` to '0' to make the copy generic.
 
+    The work runs in the thread pool: the mail send blocks for as long as Graph takes, and on
+    the event loop it would stall every other request to the portal. Only the response floor
+    stays here, so every outcome, an exception included, is held to it.
+
     Args:
         request: The incoming request, for the rate limit's client address.
         email: The address as typed.
         conn: The database connection.
+
+    Returns:
+        What `_request_link` returns.
     """
     started = time.monotonic()
-    ip, ua = _client_ip(request), _ua(request)
+    try:
+        return await run_in_threadpool(_request_link, conn, email,
+                                       _client_ip(request), _ua(request))
+    finally:
+        await _floor(started)
+
+
+def _request_link(conn: sqlite3.Connection, email: str, ip: str, ua: str) -> dict:
+    """The body of `request_link`, off the event loop.
+
+    Args:
+        conn: The database connection.
+        email: The address as typed.
+        ip: The client address, for the rate limit and the token row.
+        ua: The client's user agent, for the token row.
+
+    Returns:
+        The response body.
+
+    Raises:
+        HTTPException: 429 over the rate limit; 503 when the mail couldn't be sent.
+    """
     _clean, problem = validation.check("email", email, required=True)
     if problem and problem[0] == "anomaly":
         # Report mode carries on exactly as before: the address is simply not found.
@@ -203,7 +246,6 @@ async def request_link(request: Request, email: str = Form(...),
 
     if not ratelimit.check(conn, "request_link", ip, addr_hash,
                            settings.rate_per_min, settings.rate_per_hour):
-        await _floor(started)
         raise HTTPException(status_code=429, detail="Too many attempts. Try again shortly.")
 
     vol = conn.execute(
@@ -215,7 +257,6 @@ async def request_link(request: Request, email: str = Form(...),
 
     if vol is None:
         db.audit(conn, "request_link.unknown_address")
-        await _floor(started)
         if disclose:
             return {"sent": False, "known": False,
                     "detail": "We don't have that address on file. Want to sign up?"}
@@ -223,15 +264,18 @@ async def request_link(request: Request, email: str = Form(...),
 
     if vol["inactive_at"]:
         db.audit(conn, "request_link.inactive", vol["vol_id"])
-        await _floor(started)
         return {"sent": False, "known": True,
                 "detail": "That account isn't active. Please contact an organizer."}
 
+    # The token stays if the send fails: nobody has the link, and the next try replaces it.
     token = _issue_token(conn, "login", vol["vol_id"], addr_hash,
                          vol["email_enc"], vol["email_key_fp"], ip, ua)
-    Mailer(settings).send_login_link(email.strip(), token, "login", _app_title(conn))
+    try:
+        Mailer(settings).send_login_link(email.strip(), token, "login", _app_title(conn))
+    except MailError as exc:
+        db.audit(conn, "request_link.mail_failed", vol["vol_id"], detail=str(exc)[:200])
+        raise mail_busy() from None
     db.audit(conn, "request_link.sent", vol["vol_id"])
-    await _floor(started)
     return {"sent": True, "known": True,
             "detail": "Check your inbox for a sign-in link."}
 

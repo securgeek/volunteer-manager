@@ -11,7 +11,7 @@ import email.policy
 
 import pytest
 
-from test_portal_local import _conn, _signed, app_env, client  # noqa: F401  (fixtures)
+from test_portal_local import _conn, _fake_send, _signed, app_env, client  # noqa: F401  (fixtures)
 
 SITE = "https://portal.test"     # PORTAL_PUBLIC_URL in the app_env fixture
 
@@ -38,6 +38,12 @@ def test_an_invite_is_mailed_from_the_fixed_template(app_env, client):
     body = msg.get_body(("plain",)).get_content()
     assert "jim has invited you to help run BSidesCharm as checkin" in body
     assert f"{SITE}/admin/invite?t=TOKEN123" in body and "72 hours" in body
+
+
+def test_admin_mail_sends_off_the_event_loop(client, monkeypatch):
+    on_loop = _fake_send(monkeypatch)
+    assert _send(client).status_code == 200
+    assert on_loop == [False]
 
 
 def test_a_reset_is_mailed_from_its_template(app_env, client):

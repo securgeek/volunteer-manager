@@ -53,6 +53,7 @@ APPS=(
     "backend|backend|backend|backend,portal|9.0|9.7"
     "mailrelay|mailrelay|mailrelay|mailrelay|8.8|9.7"
     "vol_mail|tools/vol_mail|tools/vol_mail,backend|tools/vol_mail,backend|8.6|9.3"
+    "portal_loadtest|tools/portal_loadtest|tools/portal_loadtest|tools/portal_loadtest,portal|9.4|9.9"
 )
 
 # Extra disables for test files only: pytest idioms, not problems.

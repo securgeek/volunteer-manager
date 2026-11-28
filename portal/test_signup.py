@@ -11,7 +11,7 @@ import json
 import pytest
 
 from test_portal_local import (  # noqa: F401  (fixtures are used by name)
-    _add_volunteer, _conn, _link_from_mail, _signed, app_env, client, rsa_keys,
+    _add_volunteer, _conn, _fake_send, _link_from_mail, _signed, app_env, client, rsa_keys,
 )
 
 GOOD_ANSWERS = {
@@ -153,6 +153,26 @@ def test_check_email_refuses_when_closed(client):
 def test_check_email_rejects_a_non_address(open_signup):
     r = open_signup.post("/api/portal/signup/check_email", data={"email": "not an address"})
     assert r.status_code == 400
+
+
+def test_check_email_sends_off_the_event_loop(open_signup, monkeypatch):
+    on_loop = _fake_send(monkeypatch)
+    r = open_signup.post("/api/portal/signup/check_email", data={"email": "new@example.com"})
+    assert r.status_code == 200 and r.json()["sent"] is True
+    assert on_loop == [False]
+
+
+def test_check_email_mail_failure_is_a_503_the_page_can_show(app_env, open_signup, monkeypatch):
+    import mailer
+    _fake_send(monkeypatch, mailer.MailError("mail relay returned 429: too many sends in progress"))
+    r = open_signup.post("/api/portal/signup/check_email", data={"email": "new@example.com"})
+    assert r.status_code == 503 and r.headers["retry-after"] == "60"
+    assert "try again in a minute" in r.json()["detail"]
+    conn = _conn(app_env)
+    actions = [row["action"] for row in conn.execute(
+        "SELECT action FROM portal_audit WHERE action LIKE 'signup.check_email.%'")]
+    conn.close()
+    assert actions == ["signup.check_email.mail_failed"]
 
 
 def test_a_registered_address_stops_at_check_email(app_env, open_signup):

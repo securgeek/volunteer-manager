@@ -52,6 +52,10 @@ Link requests are rate-limited per address and per client, where an IPv6 client 
 /64. Each request also takes at least 250 ms, so timing doesn't reveal whether an address is
 registered.
 
+If the link can't be sent (the mail relay is over its limit, busy, or can't reach Microsoft),
+the page says "We couldn't send the email just now. Please try again in a minute." The send
+runs off the portal's event loop, so a slow one holds up only that volunteer.
+
 ## What organizers can change
 
 The landing page, the questionnaire and the early-access invite email are edited in the

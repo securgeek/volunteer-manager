@@ -47,6 +47,8 @@ def _relay_send(s, to_addr: str, subject: str, text: str) -> str:
         raise MailError(f"mail relay returned {exc.code}: {reason}") from None
     except urllib.error.URLError as exc:
         raise MailError(f"mail relay unreachable at {s.relay_url}: {exc.reason}") from None
+    except OSError as exc:  # a timeout while reading the reply isn't wrapped in URLError
+        raise MailError(f"mail relay failed: {type(exc).__name__}") from None
 
 
 def _template(name: str) -> str:
@@ -98,7 +100,20 @@ class Mailer:
             subject: The subject line.
             text: The plain-text body.
             html: An HTML alternative. The relay backend sends text only.
+
+        Returns:
+            The message's id.
+
+        Raises:
+            MailError: The send failed, whatever the backend. Callers catch this one type.
         """
+        try:
+            return self._send(to_addr, subject, text, html)
+        except OSError as exc:  # smtplib.SMTPException is an OSError; MailError isn't
+            # The type only: an SMTP refusal's text can carry the recipient's address.
+            raise MailError(f"{self.s.mail_backend} send failed: {type(exc).__name__}") from None
+
+    def _send(self, to_addr: str, subject: str, text: str, html: Optional[str]) -> str:
         if self.s.mail_backend == "relay":
             return _relay_send(self.s, to_addr, subject, text)
 

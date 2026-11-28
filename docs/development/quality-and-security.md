@@ -108,6 +108,7 @@ the top of `run_lint.sh`. A run fails if a score falls below its threshold.
 | backend | 9.03 | **9.0** | 9.79 | **9.7** |
 | mailrelay | 8.85 | **8.8** | 9.75 | **9.7** |
 | vol_mail | 8.62 | **8.6** | 9.40 | **9.3** |
+| portal_loadtest | 9.48 | **9.4** | 9.94 | **9.9** |
 
 The root `conftest.py` scores 10.00 and has no ratchet.
 
@@ -119,6 +120,7 @@ History:
 | 2026-11-18 | Raised after the security-tier cleanup (static SQL, state holders, `raise … from`) | 8.9 / 8.8 / 8.8 / 8.6 |
 | 2026-11-23 | Backend raised with the structured audit log (`audit.py`) | 8.9 / 8.9 / 8.8 / 8.6 |
 | 2026-11-23 | Portal and backend raised with security alerts (`alerts.py`) | 9.0 / 9.0 / 8.8 / 8.6 |
+| 2026-11-28 | `tools/portal_loadtest` added, at 9.4 (code) and 9.9 (tests) | 9.0 / 9.0 / 8.8 / 8.6 |
 
 Scores are per app because the apps are linted separately: backend/ and portal/ both have
 modules called `db` and `main`, so one pylint run would resolve imports against the wrong app.
