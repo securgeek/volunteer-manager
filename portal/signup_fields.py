@@ -25,7 +25,7 @@ import json
 from typing import Optional
 
 import validation
-from content import DEFAULT_FIELDS, TSHIRT_SIZES  # noqa: F401  (TSHIRT_SIZES: re-exported)
+from content import DEFAULT_FIELDS, MULTI, TSHIRT_SIZES  # noqa: F401  (TSHIRT_SIZES: re-exported)
 
 # The questionnaire is organizer-editable (Volunteer Portal → Questionnaire in the scheduler),
 # pushed here and kept in portal_content. This is the default, used until one is saved.
@@ -65,6 +65,37 @@ def _text(raw, limit: int, key: str = "") -> str:
     return clean
 
 
+def _picked(f: dict, raw) -> list:
+    """A pick-several answer: a list of option values, kept in the order given.
+
+    The order is the volunteer's ranking when the question is ``ranked``.
+
+    Args:
+        f: The ``multi`` question.
+        raw: The submitted answer; ``None`` is no answer.
+
+    Returns:
+        The list, possibly empty when the question isn't required.
+
+    Raises:
+        ValueError: Not a list of strings, an unknown or repeated value, more than ``max``,
+            or nothing picked for a required question.
+    """
+    picked = [] if raw is None else raw
+    if not isinstance(picked, list) or not all(isinstance(v, str) for v in picked):
+        raise ValueError("expected a list of choices")
+    values = {o["value"] for o in f["options"]}
+    if any(v not in values for v in picked):
+        raise ValueError("not one of the choices")
+    if len(set(picked)) != len(picked):
+        raise ValueError("a choice is picked twice")
+    if f.get("max") and len(picked) > f["max"]:
+        raise ValueError(f"pick at most {f['max']}")
+    if not picked and f["required"]:
+        raise ValueError("please pick at least one")
+    return picked
+
+
 def _check(f: dict, answers: dict, out: dict) -> None:
     """Validate one field from `answers` into `out`. Raises ValueError("<label>: <reason>")."""
     key, kind, label = f["key"], f["type"], f["label"]
@@ -92,6 +123,9 @@ def _check(f: dict, answers: dict, out: dict) -> None:
                     if not text:
                         raise ValueError(f"{detail['label']} is required")
                     out[detail["key"]] = text
+        # An empty pick-several (allowed when optional) stores nothing, like an empty text.
+        elif kind == MULTI and (picked := _picked(f, raw)):
+            out[key] = picked
         elif kind == "text":
             text = _text(raw, f["max"], key)
             if f["required"] and not text:

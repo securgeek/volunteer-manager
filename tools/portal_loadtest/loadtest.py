@@ -365,7 +365,7 @@ def answers_for(fields: list, rng: random.Random) -> dict:
     """Answers to whatever the questionnaire asks, the way a volunteer could give them.
 
     Acknowledgements ticked, checkboxes either way, a choice without a follow-up question,
-    and a required text answered. The same rules as tools/gather-screenshots' answers_for.
+    one or more of a pick-several, and a required text answered. The same rules as tools/gather-screenshots' answers_for.
 
     Args:
         fields: The questionnaire, from ``/api/portal/signup/fields``.
@@ -385,6 +385,11 @@ def answers_for(fields: list, rng: random.Random) -> dict:
             plain = [o for o in f.get("options", []) if not o.get("detail")]
             if plain:
                 out[key] = rng.choice(plain)["value"]
+        elif kind == "multi":
+            # One up to the limit, in a random order (the ranking, when ranked).
+            values = [o["value"] for o in f.get("options", [])]
+            if values:
+                out[key] = rng.sample(values, rng.randint(1, f.get("max") or len(values)))
         elif kind == "text" and f.get("required"):
             out[key] = "None"
     return out

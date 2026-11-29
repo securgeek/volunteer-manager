@@ -118,6 +118,12 @@ export function signup_answers(fields, answers) {
     const v = answers[f.key]
     if (f.type === 'ack' || f.type === 'check') {
       if (typeof v === 'boolean') out[f.key] = v
+    } else if (f.type === 'multi') {
+      // Current options only, each once, in the volunteer's order (their ranking, if ranked).
+      if (!Array.isArray(v)) continue
+      const offered = new Set(f.options.map(o => o.value))
+      const picked = [...new Set(v)].filter(x => offered.has(x))
+      if (picked.length) out[f.key] = f.max ? picked.slice(0, f.max) : picked
     } else if (f.options) {
       const opt = f.options.find(o => o.value === v)
       if (!opt) continue
@@ -129,4 +135,14 @@ export function signup_answers(fields, answers) {
     }
   }
   return out
+}
+
+// A pick-several answer as words, for the review step, My info and the organizer pages:
+// "1. Registration, 2. Info desk" when ranked, "Registration, Info desk" when not. A value
+// the question no longer offers shows as itself rather than vanishing. '' for no answer.
+//   f: the question; v: the stored answer (a list of option values).
+export function multi_text(f, v) {
+  if (!Array.isArray(v) || !v.length) return ''
+  const label = x => f.options?.find(o => o.value === x)?.label || String(x)
+  return v.map((x, i) => (f.ranked ? `${i + 1}. ${label(x)}` : label(x))).join(', ')
 }

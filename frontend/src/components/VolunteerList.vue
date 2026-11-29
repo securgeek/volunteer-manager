@@ -8,6 +8,7 @@ import Button       from 'primevue/button'
 import Message      from 'primevue/message'
 import Tag          from 'primevue/tag'
 import Dialog       from 'primevue/dialog'
+import { multi_text } from '../lib/portal_rules.js'
 
 // Every volunteer with their picks, answers and schedule (GET /api/admin/volunteers).
 // Approval (orientation) is separate from cancelled (the volunteer's) and inactive (ours), so
@@ -156,6 +157,7 @@ function answer_rows(v) {
     if (!(f.key in a)) continue
     if (f.type === 'ack') continue   // agreed by everyone who submitted; not worth a row each
     if (f.type === 'check') { rows.push({ label: 'Flexible', value: a[f.key] ? 'Yes' : 'No' }); continue }
+    if (Array.isArray(a[f.key])) { rows.push({ label: f.label, value: multi_text(f, a[f.key]) }); continue }
     let value = a[f.key]
     const opt = f.options?.find(o => o.value === value)
     if (opt) value = opt.label + (opt.detail && a[opt.detail.key] ? ` — ${a[opt.detail.key]}` : '')

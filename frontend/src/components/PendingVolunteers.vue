@@ -4,6 +4,7 @@ import Button    from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Message   from 'primevue/message'
 import Tag       from 'primevue/tag'
+import { multi_text } from '../lib/portal_rules.js'
 
 // Portal signups waiting on an organizer (backend/routers/portal_admin.py). Approve (they've
 // been through orientation), with an optional badge number that becomes their vol_id, or make
@@ -55,6 +56,7 @@ function answer_rows(vol) {
     if (!(f.key in a)) continue
     if (f.type === 'ack') { rows.push({ label: 'Agreed', value: f.label }); continue }
     if (f.type === 'check') { rows.push({ label: 'Flexible', value: a[f.key] ? 'Yes' : 'No' }); continue }
+    if (Array.isArray(a[f.key])) { rows.push({ label: f.label, value: multi_text(f, a[f.key]) }); continue }
     let value = a[f.key]
     const opt = f.options?.find(o => o.value === value)
     if (opt) value = opt.label + (opt.detail && a[opt.detail.key] ? ` — ${a[opt.detail.key]}` : '')
@@ -63,7 +65,7 @@ function answer_rows(vol) {
   // Anything the current question list doesn't describe (an older form) still shows.
   const known = new Set(fields.value.flatMap(f => [f.key, ...(f.options || [])
     .filter(o => o.detail).map(o => o.detail.key)]))
-  for (const [k, v] of Object.entries(a)) if (!known.has(k)) rows.push({ label: k, value: String(v) })
+  for (const [k, v] of Object.entries(a)) if (!known.has(k)) rows.push({ label: k, value: Array.isArray(v) ? v.join(', ') : String(v) })
   return rows
 }
 

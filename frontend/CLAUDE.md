@@ -46,6 +46,7 @@ src/
     ├── AuditLog.vue         ← Admin → Audit Log: where alerts go (+ Send test alert), the log filtered and paged
     ├── PortalLayout.vue     ← Volunteer pages' frame: logo header, title band, footer (Landing, ApplyShell)
     ├── ShiftPicker.vue      ← The two-shifts-plus-extras picker, shared by signup and ApplyMe editing
+    ├── MultiPick.vue        ← A "pick several" question (type multi): ticks, a limit, and up/down ranking; signup and ApplyMe
     ├── ShiftFlags.vue       ← Banner over the schedule: shifts needing a replacement (Open), and dropped shifts (Unassign / Keep)
     ├── ShiftDemand.vue      ← Per timeslot: slots, open, offered (with overage), picks, remaining, ratio
     ├── VolunteerList.vue    ← Volunteers tab table: every volunteer, state, picks, answers, schedule, optional decrypted Email column
@@ -386,8 +387,10 @@ that sends something the rules refuse would page the organizers.
 The questions are **not** in this file: they come from `GET /api/portal/signup/fields`
 (organizer-edited; the default is `portal/content.py`), in that list's order, on the step
 their `section` names: `shifts` under the shift picker on step 2, `additional` on step 3. They
-are rendered by type (`choice`, `select`, `ack`, `text`; a
-choice option may carry a `detail` text field). The draft lives in `localStorage`
+are rendered by type (`choice`, `select`, `multi`, `check`, `ack`, `text`; a
+choice option may carry a `detail` text field). A `multi` question is `MultiPick.vue`, whose
+answer is an ordered array of option values; `multi_text` in `lib/portal_rules.js` turns one
+into words for the review step, `ApplyMe`, `PendingVolunteers` and `VolunteerList`. The draft lives in `localStorage`
 (`bsc_signup_draft`) as timeslot **keys** (`day_time`), so the tab the mail link opens continues
 where the first left off, and picks that are no longer offered are dropped with a note. Each
 timeslot lists the keys it `overlaps`, and a choice that would clash with the first pick is

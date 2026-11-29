@@ -79,9 +79,12 @@ The same dialog has three more tabs for the words volunteers see. Each has **Sav
   shows it as volunteers will see it. Raw HTML, images and links other than web pages and
   email addresses are left out.
 - **Questionnaire**: the signup form's questions, in order. For each one, choose its type
-  (choice, dropdown, checkbox, acknowledgement or text), the signup step it's on, whether
-  it's required, and whether volunteers can change their answer later. Choices can ask a
-  follow-up when picked. You can change the questions at any time. Removing one keeps the
+  (choice, dropdown, pick several, checkbox, acknowledgement or text), the signup step it's
+  on, whether it's required, and whether volunteers can change their answer later. Choices
+  can ask a follow-up when picked. **Pick several** lets a volunteer tick more than one
+  option. **Pick up to** limits how many (leave it blank for no limit), and **Rank them**
+  has them put their picks in order, first choice at the top. Required means at least one.
+  The answer shows in Pending Volunteers and the volunteer list, numbered when ranked. You can change the questions at any time. Removing one keeps the
   answers already given, and the editor tells you how many there are first. The
   **flexible** question is used by the assignment picker: you can reword or remove it, but
   it stays a checkbox. Don't ask for anything sensitive, because answers are stored as plain

@@ -327,9 +327,17 @@ fails if they differ. **Edit both together.**
   `http(s)`, `mailto:`, `#` and this site's own paths. `GET /api/portal/landing` renders on
   each request (its placeholders come from the branding) and the page inserts the HTML. The
   opportunity cards are data, escaped by Vue; icons are from `ROLE_ICONS` only.
-- **The questionnaire's shape** is `validate_fields`: five types, keys `^[a-z][a-z0-9_]*$`
+- **The questionnaire's shape** is `validate_fields`: six types, keys `^[a-z][a-z0-9_]*$`
   unique across questions and follow-ups, an acknowledgement always required, a checkbox
   never, and `flexible`, if present, a checkbox (the scheduler's picker reads it).
+- **`multi` (pick several)** has options but no follow-ups, `ranked` (bool, `multi` only) and
+  an optional `max`: how many may be ticked, 1 to the number of options (on a `text`
+  question `max` is the length). Its answer is a **list of option values**, in rank order
+  when ranked; `_check` refuses a non-list, an unknown or repeated value, more than `max`,
+  and an empty list when required. An answer can hold a value since removed from the
+  options: the organizer pages show it raw, and the volunteer pages drop it before sending
+  (`signup_answers`; ApplyMe sends the field even when empty, since an absent key keeps the
+  stored answer).
 - **The invite** (`kind: signup_invite` in `send_admin_mail`) renders the stored template with
   `content.render_invite`; its body must use `{{ link }}`. The admin invite and reset mails
   are still the fixed files in `templates/`.

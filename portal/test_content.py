@@ -124,6 +124,80 @@ def test_an_answer_to_a_removed_question_is_kept_on_edit():
     assert out["dinner"] == "yes" and out["tshirt"] == "L"
 
 
+# ── pick several ──────────────────────────────────────────────────────────────
+
+POSITIONS = {"key": "positions", "section": "additional", "type": "multi", "required": True,
+             "editable": True, "label": "Which positions would you like?", "ranked": True,
+             "max": 3,
+             "options": [{"value": v, "label": v.title()}
+                         for v in ("registration", "info_desk", "room_monitor", "security")]}
+
+
+def test_a_pick_several_question_is_valid_with_or_without_a_limit():
+    assert content.validate_fields([copy.deepcopy(POSITIONS)]) == [POSITIONS]
+    loose = {k: v for k, v in POSITIONS.items() if k not in ("ranked", "max")}
+    # Unranked by default; no limit means no `max` in the clean copy.
+    assert content.validate_fields([loose]) == [{**loose, "ranked": False}]
+    assert content.validate_fields([{**loose, "max": None}]) == [{**loose, "ranked": False}]
+
+
+@pytest.mark.parametrize("change, message", [
+    ({"max": 5}, "pick limit"),                                 # more than there are options
+    ({"max": 0}, "pick limit"),
+    ({"ranked": "yes"}, "ranked"),
+    ({"options": []}, "options"),
+    ({"options": [{"value": "a", "label": "A",
+                   "detail": {"key": "a_more", "label": "More", "max": 9}}]}, "follow-up"),
+])
+def test_a_bad_pick_several_question_is_refused(change, message):
+    with pytest.raises(content.ContentError, match=message):
+        content.validate_fields([{**copy.deepcopy(POSITIONS), **change}])
+
+
+def test_only_a_pick_several_question_is_ranked():
+    choice = copy.deepcopy(content.DEFAULT_FIELDS[0])
+    with pytest.raises(content.ContentError, match="only a pick-several"):
+        content.validate_fields([{**choice, "ranked": True}])
+
+
+@pytest.mark.parametrize("answer, problem", [
+    (None, "at least one"),
+    ([], "at least one"),
+    ("registration", "list"),
+    ([1], "list"),
+    (["registration", "kitchen"], "not one of the choices"),
+    (["registration", "registration"], "twice"),
+    (["registration", "info_desk", "room_monitor", "security"], "at most 3"),
+])
+def test_a_bad_pick_several_answer_is_refused(answer, problem):
+    with pytest.raises(ValueError, match=problem):
+        signup_fields.validate({"positions": answer}, [POSITIONS])
+
+
+def test_a_pick_several_answer_keeps_its_order_and_an_optional_one_can_be_empty():
+    picked = ["security", "registration"]
+    assert signup_fields.validate({"positions": picked}, [POSITIONS]) == {"positions": picked}
+    optional = {**POSITIONS, "required": False}
+    assert not signup_fields.validate({}, [optional])
+    assert not signup_fields.validate({"positions": []}, [optional])
+
+
+def test_a_ranked_answer_is_submitted_stored_and_reordered_on_edit(app_env, open_signup):
+    assert _push(open_signup, "q2",
+                 questionnaire=content.DEFAULT_FIELDS + [POSITIONS]).status_code == 200
+    c = _verified(open_signup, app_env)
+    r = _submit(c, answers={**GOOD_ANSWERS, "positions": ["security", "registration"]})
+    assert r.status_code == 200, r.text
+    conn = _conn(app_env)
+    stored = json.loads(conn.execute("SELECT answers FROM volunteers WHERE vol_id = ?",
+                                     (r.json()["vol_id"],)).fetchone()[0])
+    conn.close()
+    assert stored["positions"] == ["security", "registration"]
+    out = signup_fields.validate_edit({"positions": ["registration", "info_desk"]}, stored,
+                                      content.DEFAULT_FIELDS + [POSITIONS])
+    assert out["positions"] == ["registration", "info_desk"] and out["tshirt"] == "L"
+
+
 def test_the_default_questionnaire_is_the_original():
     assert signup_fields.FIELDS == content.DEFAULT_FIELDS
     assert content.validate_fields(copy.deepcopy(content.DEFAULT_FIELDS)) == \

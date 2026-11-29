@@ -10,8 +10,9 @@ import Select      from 'primevue/select'
 import Tag         from 'primevue/tag'
 import Message     from 'primevue/message'
 import ShiftPicker from '../../components/ShiftPicker.vue'
+import MultiPick   from '../../components/MultiPick.vue'
 import { portal_get, portal_post, APPLY_EMAIL_KEY, usePortalBranding } from '../../composables/usePortal.js'
-import { check, problem as rule_problem, signup_answers, TOKEN, NAME_MAX, HANDLE_MAX } from '../../lib/portal_rules.js'
+import { check, problem as rule_problem, signup_answers, multi_text, TOKEN, NAME_MAX, HANDLE_MAX } from '../../lib/portal_rules.js'
 
 // Volunteer signup, email first (vol_signup.md §7-§8; portal/routers/signup.py).
 //
@@ -204,6 +205,15 @@ function field_problem(f) {
       if (!text.trim()) return `${opt.detail.label} is required.`
       return rule_problem('text', text, { label: opt.detail.label, max: opt.detail.max })
     }
+    return ''
+  }
+  if (f.type === 'multi') {
+    // Current options only, as signup_answers sends: a draft can hold a removed one. A limit
+    // lowered since the draft was saved shows here rather than being cut silently.
+    const offered = new Set(f.options.map(o => o.value))
+    const n = new Set((Array.isArray(v) ? v : []).filter(x => offered.has(x))).size
+    if (!n) return f.required ? 'Please pick at least one.' : ''
+    if (f.max && n > f.max) return `Pick at most ${f.max}.`
     return ''
   }
   if (f.type === 'text') {
@@ -460,6 +470,8 @@ const STEPS = ['About you', 'Shifts', 'Additional questions', 'Review']
                          :maxlength="o.detail.max" class="detail" />
             </div>
           </div>
+          <MultiPick v-else-if="f.type === 'multi'" v-model="draft.answers[f.key]"
+                     :question="f" id-prefix="su" />
           <Select v-else-if="f.type === 'select'" v-model="draft.answers[f.key]"
                   :inputId="`su-${f.key}`" :options="f.options" optionLabel="label"
                   optionValue="value" placeholder="Choose…" style="max-width:12rem;" />
@@ -483,6 +495,9 @@ const STEPS = ['About you', 'Shifts', 'Additional questions', 'Review']
           <dt>{{ f.type === 'ack' ? 'Agreed' : f.type === 'check' ? 'Flexible' : f.label }}</dt>
           <dd v-if="f.type === 'ack'">{{ f.label }}</dd>
           <dd v-else-if="f.type === 'check'">{{ draft.answers[f.key] ? 'Yes' : 'No' }}</dd>
+          <dd v-else-if="f.type === 'multi'">
+            {{ multi_text(f, signup_answers([f], draft.answers)[f.key]) || '—' }}
+          </dd>
           <dd v-else-if="f.options">
             {{ f.options.find(o => o.value === draft.answers[f.key])?.label || '—' }}
             <template v-for="o in f.options" :key="o.value">

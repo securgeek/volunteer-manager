@@ -331,6 +331,10 @@ function answers_for(fields, i) {
     else if (f.type === 'choice' || f.type === 'select') {
       const plain = f.options.filter((o) => !o.detail)
       out[f.key] = plain[i % plain.length].value
+    } else if (f.type === 'multi') {
+      // Up to two, starting from a rotating option, so the ranking varies between volunteers.
+      const n = Math.min(f.max || 2, 2, f.options.length)
+      out[f.key] = Array.from({ length: n }, (_, k) => f.options[(i + k) % f.options.length].value)
     } else if (f.type === 'text' && f.required) out[f.key] = 'None'
   }
   return out

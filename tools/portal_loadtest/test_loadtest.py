@@ -33,6 +33,8 @@ FIELDS = [
     {"key": "tshirt", "type": "select", "required": True, "options": [{"value": "M"}]},
     {"key": "dietary", "type": "text", "required": False},
     {"key": "needed", "type": "text", "required": True},
+    {"key": "positions", "type": "multi", "required": True, "ranked": True, "max": 2,
+     "options": [{"value": "reg"}, {"value": "info"}, {"value": "sec"}]},
 ]
 
 
@@ -63,6 +65,13 @@ def test_answers_cover_what_the_questionnaire_requires():
     assert a["tshirt"] == "M"
     assert isinstance(a["flexible"], bool)
     assert a["needed"] == "None" and "dietary" not in a
+
+
+def test_a_pick_several_answer_stays_within_its_options_and_limit():
+    for seed in range(50):
+        picked = loadtest.answers_for(FIELDS, random.Random(seed))["positions"]
+        assert 1 <= len(picked) <= 2 and len(set(picked)) == len(picked)
+        assert set(picked) <= {"reg", "info", "sec"}
 
 
 def test_picks_never_overlap_and_skip_full_shifts():

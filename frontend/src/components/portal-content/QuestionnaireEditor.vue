@@ -28,6 +28,7 @@ onMounted(async () => { await load(); fields.value = current('questionnaire') })
 const TYPES = [
   { value: 'choice', label: 'Choice (pick one)' },
   { value: 'select', label: 'Dropdown' },
+  { value: 'multi',  label: 'Pick several' },
   { value: 'check',  label: 'Checkbox (optional)' },
   { value: 'ack',    label: 'Acknowledgement (must tick)' },
   { value: 'text',   label: 'Text' },
@@ -69,17 +70,31 @@ function set_type(f, type) {
   f.type = type
   if (type === 'ack') f.required = true
   if (type === 'check') f.required = false
-  if (type === 'choice' || type === 'select') {
+  if (type === 'choice' || type === 'select' || type === 'multi') {
     f.options ||= [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]
-    if (type === 'select') for (const o of f.options) delete o.detail
+    if (type !== 'choice') for (const o of f.options) delete o.detail
   } else delete f.options
-  if (type === 'text') f.max ||= 300
+  // `max` is a text answer's length, or how many a pick-several may tick (none: no limit).
+  if (type === 'text') f.max = 300
   else delete f.max
+  if (type === 'multi') f.ranked ??= false
+  else delete f.ranked
+}
+// The pick limit can't exceed the options; blank (null) means no limit.
+const pick_limit = (f) => f.max ?? null
+function set_pick_limit(f, n) {
+  if (n == null) delete f.max
+  else f.max = n
 }
 
 function add_option(f) {
   const values = new Set(f.options.map(o => o.value))
   f.options.push({ value: unique(`option_${f.options.length + 1}`, values), label: '', _new: true })
+}
+// A pick limit above the options left would be refused on save, so it follows them down.
+function remove_option(f, j) {
+  f.options.splice(j, 1)
+  if (f.type === 'multi' && f.max > f.options.length) f.max = f.options.length
 }
 // A new option's value follows its label until it's saved.
 function option_label(f, o) {
@@ -174,6 +189,15 @@ async function do_reset() {
         <label v-if="f.type === 'text'" class="chk">
           Max <InputNumber v-model="f.max" :min="1" :max="2000" inputClass="num" />
         </label>
+        <template v-if="f.type === 'multi'">
+          <label class="chk"><Checkbox v-model="f.ranked" binary /> Rank them</label>
+          <label class="chk">
+            Pick up to
+            <InputNumber :modelValue="pick_limit(f)" :min="1" :max="f.options.length"
+                         placeholder="any" inputClass="num"
+                         @update:modelValue="n => set_pick_limit(f, n)" />
+          </label>
+        </template>
       </div>
 
       <div v-if="f.options" class="opts">
@@ -187,7 +211,7 @@ async function do_reset() {
             asks a follow-up
           </label>
           <Button icon="pi pi-times" text size="small" severity="danger" aria-label="Remove option"
-                  :disabled="f.options.length <= 1" @click="f.options.splice(j, 1)" />
+                  :disabled="f.options.length <= 1" @click="remove_option(f, j)" />
           <div v-if="o.detail" class="detail">
             <InputText v-model="o.detail.label" placeholder="Follow-up question" class="opt-label" />
             <span class="muted">max</span>

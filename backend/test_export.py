@@ -748,6 +748,23 @@ def test_saving_checks_stores_and_resets_each_part(app):
                                        data={"part": "invite"}).status_code == 403
 
 
+def test_a_ranked_pick_several_question_saves_and_a_bad_limit_is_refused(app):
+    import json
+    import portal_content as pc
+    org = _signed_in(app)
+    q = {"key": "positions", "section": "additional", "type": "multi", "required": False,
+         "editable": True, "label": "Which positions?", "ranked": True, "max": 2,
+         "options": [{"value": "registration", "label": "Registration"},
+                     {"value": "security", "label": "Security"}]}
+    r = org.post("/api/admin/portal/content",
+                 data={"part": "questionnaire", "value": json.dumps(pc.DEFAULT_FIELDS + [q])})
+    assert r.status_code == 200, r.text
+    assert org.get("/api/admin/portal/content").json()["saved"]["questionnaire"][-1] == q
+    r = org.post("/api/admin/portal/content", data={
+        "part": "questionnaire", "value": json.dumps(pc.DEFAULT_FIELDS + [{**q, "max": 3}])})
+    assert r.status_code == 400 and "pick limit" in r.json()["detail"]
+
+
 @pytest.mark.parametrize("template", [
     "{% for x in range(99999999) %}{% endfor %}{{ link }}",
     "{{ link.__class__ }}", "{{ link }}{{ secret }}", "{% set x = 1 %}{{ link }}",

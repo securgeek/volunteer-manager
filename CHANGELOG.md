@@ -19,6 +19,13 @@ In short:
    belongs to uid 70 (Deployment → Upgrading PostgreSQL).
 
 ### Added
+- **"Pick several" questions.** The questionnaire has a new question type for questions
+  such as "Which positions would you like?". Volunteers tick any number of options, or up to
+  a limit set with **Pick up to**. With **Rank them** on, they also put their picks in order
+  with up and down buttons. Answers show in Pending Volunteers and the volunteer list,
+  numbered when ranked, and can be changed from My info when the question allows it. Deploy
+  the scheduler and the portal together: an older portal refuses a questionnaire with this
+  type, so the content sync fails until it's updated.
 - **Check in by name.** **Check In Volunteer** now has a **Find by name** box beside the
   scanner, for a volunteer without their schedule email. Each match lists their shifts with
   whether each is checked in (kept live, including check-ins at another desk), marks the one

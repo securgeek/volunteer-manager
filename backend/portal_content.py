@@ -270,7 +270,9 @@ def render_landing(landing: dict, values: dict) -> dict:
 # ── the questionnaire ──────────────────────────────────────────────────────────────────────
 
 TSHIRT_SIZES = ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL"]
-FIELD_TYPES = ("choice", "select", "check", "ack", "text")
+# "Pick several": an answer is a list of option values, in rank order when `ranked`.
+MULTI = "multi"
+FIELD_TYPES = ("choice", "select", MULTI, "check", "ack", "text")
 SECTIONS = ("shifts", "additional")
 # Read by the scheduler's assignment picker (backend routers/schedule.py get_avail_vols):
 # it may be reworded or removed, but if it's there it must stay a checkbox under this key.
@@ -334,7 +336,8 @@ DEFAULT_FIELDS = [
     },
 ]
 
-_FIELD_KEYS = {"key", "section", "type", "required", "editable", "label", "options", "max"}
+_FIELD_KEYS = {"key", "section", "type", "required", "editable", "label", "options", "max",
+               "ranked"}
 
 
 def _bool(raw: Any, where: str) -> bool:
@@ -390,7 +393,9 @@ def validate_fields(raw: Any) -> list:
 
     Args:
         raw: A list of questions, each ``key``, ``section``, ``type``, ``required``,
-            ``editable`` and ``label``, plus ``options`` (choice, select) or ``max`` (text).
+            ``editable`` and ``label``, plus ``options`` (choice, select, multi), ``max``
+            (text: its length; multi: the most options a volunteer may tick, optional) and
+            ``ranked`` (multi: whether the ticked options are put in order).
 
     Returns:
         A clean copy, in the same order.
@@ -429,7 +434,7 @@ def validate_fields(raw: Any) -> list:
         if key == FLEXIBLE_KEY and kind != "check":
             raise ContentError(f"{where}: {FLEXIBLE_KEY!r} is read by the assignment picker "
                                "and must stay a checkbox")
-        if kind in ("choice", "select"):
+        if kind in ("choice", "select", MULTI):
             options = field.get("options")
             if not isinstance(options, list) or not 1 <= len(options) <= MAX_OPTIONS:
                 raise ContentError(f"{where} needs 1 to {MAX_OPTIONS} options")
@@ -438,14 +443,22 @@ def validate_fields(raw: Any) -> list:
             values = [o["value"] for o in clean["options"]]
             if len(set(values)) != len(values):
                 raise ContentError(f"{where}: two options have the same value")
-            if kind == "select" and any("detail" in o for o in clean["options"]):
+            if kind != "choice" and any("detail" in o for o in clean["options"]):
                 raise ContentError(f"{where}: only a choice can ask a follow-up")
         elif "options" in field:
-            raise ContentError(f"{where}: only a choice or a dropdown has options")
+            raise ContentError(f"{where}: only a choice, a dropdown or a pick-several has "
+                               "options")
         if kind == "text":
             clean["max"] = _limit(field.get("max", 300), f"{where}'s length", 2000)
+        elif kind == MULTI:
+            clean["ranked"] = _bool(field.get("ranked", False), f"{where}'s ranked")
+            if field.get("max") is not None:
+                clean["max"] = _limit(field["max"], f"{where}'s pick limit",
+                                      len(clean["options"]))
         elif "max" in field:
-            raise ContentError(f"{where}: only a text question has a length")
+            raise ContentError(f"{where}: only a text or pick-several question has a limit")
+        if kind != MULTI and "ranked" in field:
+            raise ContentError(f"{where}: only a pick-several question can be ranked")
         out.append(clean)
     return out
 

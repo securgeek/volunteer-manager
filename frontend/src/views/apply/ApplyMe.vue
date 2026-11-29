@@ -8,7 +8,9 @@ import Checkbox    from 'primevue/checkbox'
 import RadioButton from 'primevue/radiobutton'
 import Select      from 'primevue/select'
 import ShiftPicker from '../../components/ShiftPicker.vue'
+import MultiPick   from '../../components/MultiPick.vue'
 import { portal_get, portal_post } from '../../composables/usePortal.js'
+import { multi_text } from '../../lib/portal_rules.js'
 
 // The volunteer's own record: status, scheduled shifts, picks, and the answers they can still
 // change. Edit mode (POST /api/portal/me/update) changes the two shifts, extras, and the
@@ -58,13 +60,26 @@ const problem = computed(() => {
   for (const f of fields.value) {
     if (f.required && (f.type === 'select' || f.type === 'choice') && !edit.answers[f.key])
       return `${f.label}: please choose one.`
+    if (f.type === 'multi') {
+      const n = multi_answer(f).length
+      if (f.required && !n) return `${f.label}: please pick at least one.`
+      if (f.max && n > f.max) return `${f.label}: pick at most ${f.max}.`
+    }
   }
   return ''
 })
 
+// A pick-several answer as it will be sent: current options only, once each, in order.
+function multi_answer(f) {
+  const offered = new Set(f.options.map(o => o.value))
+  const v = edit.answers[f.key]
+  return Array.isArray(v) ? [...new Set(v)].filter(x => offered.has(x)) : []
+}
+
 function answer_text(f) {
   const v = me.value?.answers?.[f.key]
   if (f.type === 'check') return v ? 'Yes' : 'No'
+  if (f.type === 'multi') return multi_text(f, v) || '—'
   return f.options?.find(o => o.value === v)?.label || v || '—'
 }
 
@@ -95,8 +110,11 @@ async function start_edit(rejoin = false) {
 async function save() {
   if (problem.value) return
   busy.value = true; message.value = ''
+  // A pick-several answer is always sent, even empty: a key left out keeps the stored answer.
+  const answers = { ...edit.answers }
+  for (const f of fields.value) if (f.type === 'multi') answers[f.key] = multi_answer(f)
   const update = { prefs: edit.prefs, extras: edit.add_any ? [] : edit.extras,
-                   add_any: edit.add_any, answers: edit.answers }
+                   add_any: edit.add_any, answers }
   const { ok, status: code, body } = await portal_post(rejoining.value ? 'me/rejoin' : 'me/update',
                                                        { update: JSON.stringify(update) })
   busy.value = false
@@ -225,6 +243,8 @@ async function sign_out(everywhere) {
           <label :for="`me-${f.key}`">{{ f.label }}</label>
           <Select v-if="f.type === 'select'" v-model="edit.answers[f.key]" :inputId="`me-${f.key}`"
                   :options="f.options" optionLabel="label" optionValue="value" style="max-width:12rem;" />
+          <MultiPick v-else-if="f.type === 'multi'" v-model="edit.answers[f.key]"
+                     :question="f" id-prefix="me" />
           <div v-else-if="f.type === 'choice'" class="choices">
             <div v-for="o in f.options" :key="o.value" class="check">
               <RadioButton v-model="edit.answers[f.key]" :inputId="`me-${f.key}-${o.value}`"
