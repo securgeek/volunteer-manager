@@ -122,11 +122,20 @@ def test_assigning_a_non_picker_uses_up_a_slot(db):
     assert portal_sync.compute_remaining(db)[("sun", "1400")] == 2
 
 
-@pytest.mark.parametrize("pct, want", [(0, 10), (25, 12), (50, 15), (100, 20), (200, 30)])
-def test_overage_scales_capacity_and_rounds_down(db, pct, want):
+@pytest.mark.parametrize("pct, ten, three", [
+    (0, 10, 3), (20, 12, 4), (25, 13, 4), (50, 15, 5), (100, 20, 6), (200, 30, 9)])
+def test_overage_scales_capacity_and_rounds_up(db, pct, ten, three):
+    """sat 0800 has 10 slots, sun 1400 has 3: 3 x 1.2 = 3.6 offers 4, 10 x 1.25 = 12.5 offers 13."""
     _overage(db, pct)
-    assert portal_sync.compute_remaining(db)[("sat", "0800")] == want
-    assert portal_sync.compute_remaining(db)[("sun", "1400")] == (3 * (100 + pct)) // 100
+    r = portal_sync.compute_remaining(db)
+    assert r[("sat", "0800")] == ten
+    assert r[("sun", "1400")] == three
+
+
+@pytest.mark.parametrize("slots, pct, want", [
+    (0, 20, 0), (1, 20, 2), (4, 20, 5), (5, 20, 6), (10, 20, 12), (7, 0, 7), (3, 1, 4)])
+def test_overage_capacity_rounds_up_and_leaves_whole_results_alone(slots, pct, want):
+    assert portal_sync.overage_capacity(slots, pct) == want
 
 
 def test_overage_is_clamped_and_garbage_reads_as_zero(db):

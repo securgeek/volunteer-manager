@@ -311,10 +311,23 @@ def overage_pct(conn) -> int:
     return max(0, min(OVERAGE_MAX, pct))
 
 
+def overage_capacity(slots: int, pct: int) -> int:
+    """A timeslot's capacity with the overage: slots x (1 + pct%), rounded up.
+
+    Rounded up so a small timeslot still gets its extra place (4 slots at 20% offer 5, not 4).
+    Integer ceiling division, so no float error can tip a whole result over.
+
+    Args:
+        slots: The timeslot's slots.
+        pct: The overage percentage.
+    """
+    return -(-slots * (100 + pct) // 100)
+
+
 def compute_remaining(conn, pct: Optional[int] = None) -> dict:
     """How many more volunteers the signup form may take for each timeslot.
 
-        capacity  = floor(slots in the timeslot x (1 + overage%))
+        capacity  = ceil(slots in the timeslot x (1 + overage%))
         remaining = capacity - assigned there - picked it but not yet assigned there
 
     Overage is the deliberate overbooking against volunteers who drop out between signup and
@@ -349,7 +362,7 @@ def compute_remaining(conn, pct: Optional[int] = None) -> dict:
         ).fetchall():
             committed[(r["day_key"], r["time_key"])] = r["n"]
     for cell, (total, assigned) in cells.items():
-        capacity = (total * (100 + pct)) // 100
+        capacity = overage_capacity(total, pct)
         out[cell] = max(0, capacity - assigned - committed.get(cell, 0))
     return out
 

@@ -58,7 +58,8 @@ Open **Call for Volunteers → Volunteer Portal**:
 - **Volunteer signup open/closed** is the switch. Signup also shows as closed while there's
   no email key, and as full when no two timeslots with space remain.
 - **Overbook by** lets more volunteers pick a timeslot than it has slots, to make up for
-  people who drop out. Volunteers see the inflated space. Shift Demand shows the real
+  people who drop out. It's rounded up, so any overage above 0% gives every timeslot at
+  least one extra place (4 slots at 20% offer 5). Volunteers see the inflated space. Shift Demand shows the real
   numbers.
 - **Early access invites** let one person sign up while signup is closed. Make a link to
   send yourself, or use **Send invites by email**. Each link works once.

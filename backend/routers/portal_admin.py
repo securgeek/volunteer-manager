@@ -327,7 +327,7 @@ def shift_demand(
             "day_key": r["day_key"], "day_str": r["day_str"],
             "time_key": r["time_key"], "time_str": r["time_str"],
             "slots": slots, "open": r["open"] or 0,
-            "offered": (slots * (100 + pct)) // 100, "picks": n,
+            "offered": portal_sync.overage_capacity(slots, pct), "picks": n,
             "remaining": remaining.get(cell, 0),
             "ratio": round(n / slots, 2) if slots else None,
         })

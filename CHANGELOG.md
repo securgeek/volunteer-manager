@@ -45,6 +45,11 @@ In short:
   than 10 s for a slot is a 429, which the portal shows as the message above.
 
 ### Changes
+- **Overbook by rounds up.** A timeslot's signup capacity is now its slots plus the overage,
+  rounded up rather than down, so any overage above 0% gives every timeslot at least one
+  extra place (4 slots at 20% offer 5, not 4). Shift Demand's **offered** uses the same
+  figure. Timeslots whose result isn't a whole number offer one more place after the next
+  sync.
 - The PostgreSQL image is built here (`postgres/Dockerfile`) from `postgres:18-alpine`: it
   takes Alpine's current fixes and drops `gosu`, which held almost all of the published
   image's scanner findings. It starts as the `postgres` user (uid 70) instead of root.

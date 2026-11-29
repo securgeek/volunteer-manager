@@ -375,7 +375,8 @@ the switch calls `request_push()` so it doesn't wait a full interval.
 **Signup picks timeslots, not bands** (v12). A pick is a day plus a start time from
 `day_times`; bands were dropped because overlapping band times overstated the very slot most
 likely to run short (see `migrate_v12.sql`). `portal_sync.compute_remaining` gives each
-timeslot `floor(slots × (1 + overage%)) − assigned − unassigned picks`, with the overage in
+timeslot `ceil(slots × (1 + overage%)) − assigned − unassigned picks` (`overage_capacity`,
+shared with the demand view's `offered`), with the overage in
 `app_kv.portal_overage_pct` (0–200, set from the Volunteer Portal dialog); it travels as
 `remaining` on the snapshot's `day_times`. `GET /api/admin/portal/demand` is the organizer's
 un-inflated view (Shift Demand).
