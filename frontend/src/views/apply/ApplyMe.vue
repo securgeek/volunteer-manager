@@ -234,13 +234,17 @@ async function sign_out(everywhere) {
       </Message>
 
       <h3 class="me-head">Your details</h3>
-      <div v-for="f in fields" :key="f.key" class="field">
+      <!-- Flat on purpose (the signup form is an accordion): a short form for changing one
+           thing. Each question: its title, its extra text if any, then the control. The
+           checkbox says "Yes", as on signup, because the title is the question. -->
+      <div v-for="f in fields" :key="f.key" class="field question">
+        <label :for="`me-${f.key}`">{{ f.label }}</label>
+        <p v-if="f.help" class="q-help">{{ f.help }}</p>
         <div v-if="f.type === 'check'" class="check">
           <Checkbox v-model="edit.answers[f.key]" :inputId="`me-${f.key}`" binary />
-          <label :for="`me-${f.key}`">{{ f.label }}</label>
+          <label :for="`me-${f.key}`">Yes</label>
         </div>
         <template v-else>
-          <label :for="`me-${f.key}`">{{ f.label }}</label>
           <Select v-if="f.type === 'select'" v-model="edit.answers[f.key]" :inputId="`me-${f.key}`"
                   :options="f.options" optionLabel="label" optionValue="value" style="max-width:12rem;" />
           <MultiPick v-else-if="f.type === 'multi'" v-model="edit.answers[f.key]"
@@ -278,4 +282,5 @@ async function sign_out(everywhere) {
 .check      { display: flex; gap: 0.5rem; align-items: flex-start; }
 .check label { line-height: 1.4; }
 .choices    { display: flex; flex-direction: column; gap: 0.45rem; }
+.q-help     { margin: 0; color: var(--p-text-color); white-space: pre-line; }
 </style>

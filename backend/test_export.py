@@ -765,6 +765,21 @@ def test_a_ranked_pick_several_question_saves_and_a_bad_limit_is_refused(app):
     assert r.status_code == 400 and "pick limit" in r.json()["detail"]
 
 
+def test_extra_text_saves_and_a_blank_one_is_left_out(app):
+    import json
+    import portal_content as pc
+    org = _signed_in(app)
+    q = {"key": "pronouns", "section": "additional", "type": "text", "required": False,
+         "editable": True, "label": "Pronouns", "max": 40}
+    fields = pc.DEFAULT_FIELDS + [{**q, "help": "Optional.\nShown on your badge."},
+                                  {**q, "key": "nickname", "help": "  "}]
+    r = org.post("/api/admin/portal/content",
+                 data={"part": "questionnaire", "value": json.dumps(fields)})
+    assert r.status_code == 200, r.text
+    saved = org.get("/api/admin/portal/content").json()["saved"]["questionnaire"]
+    assert saved[-2]["help"] == "Optional.\nShown on your badge." and "help" not in saved[-1]
+
+
 @pytest.mark.parametrize("template", [
     "{% for x in range(99999999) %}{% endfor %}{{ link }}",
     "{{ link.__class__ }}", "{{ link }}{{ secret }}", "{% set x = 1 %}{{ link }}",

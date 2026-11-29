@@ -198,6 +198,39 @@ def test_a_ranked_answer_is_submitted_stored_and_reordered_on_edit(app_env, open
     assert out["positions"] == ["registration", "info_desk"] and out["tshirt"] == "L"
 
 
+# ── extra text ────────────────────────────────────────────────────────────────
+
+DIETARY = {"key": "dietary", "section": "additional", "type": "text", "required": False,
+           "editable": False, "label": "Dietary restrictions", "max": 300}
+
+
+def test_extra_text_is_kept_trimmed_with_its_line_breaks():
+    help_text = "  Allergies too.\r\nWe'll tell the caterer.  "
+    out = content.validate_fields([{**DIETARY, "help": help_text}])
+    assert out[0]["help"] == "Allergies too.\nWe'll tell the caterer."
+
+
+@pytest.mark.parametrize("blank", ["", "   \n ", None])
+def test_blank_extra_text_is_the_same_as_none(blank):
+    assert content.validate_fields([{**DIETARY, "help": blank}]) == [DIETARY]
+
+
+@pytest.mark.parametrize("bad, message", [
+    ("x" * (content.MAX_HELP + 1), "at most"),
+    (["a list"], "must be text"),
+])
+def test_bad_extra_text_is_refused(bad, message):
+    with pytest.raises(content.ContentError, match=message):
+        content.validate_fields([{**DIETARY, "help": bad}])
+
+
+def test_the_defaults_keep_short_titles_and_their_wording_as_extra_text():
+    by_key = {f["key"]: f for f in content.DEFAULT_FIELDS}
+    assert by_key["ack_arrive_early"]["label"] == "Arrive 15 minutes early"
+    assert "15 minutes before" in by_key["ack_arrive_early"]["help"]
+    assert all(len(f["label"]) <= 60 for f in content.DEFAULT_FIELDS)
+
+
 def test_the_default_questionnaire_is_the_original():
     assert signup_fields.FIELDS == content.DEFAULT_FIELDS
     assert content.validate_fields(copy.deepcopy(content.DEFAULT_FIELDS)) == \

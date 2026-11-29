@@ -149,7 +149,9 @@ async function do_reset() {
 <template>
   <div v-if="fields && data" class="editor">
     <p class="hint">
-      The signup form asks these in order, on the step chosen for each. Answers are stored as
+      The signup form asks these in order, on the step chosen for each, one at a time: each
+      question's title is its heading, and its extra text, if any, appears under the title when
+      the volunteer opens it. My info lists them all at once. Answers are stored as
       plain text, so don't ask for anything sensitive: no phone numbers, no emergency contacts.
       "Can change later" lets volunteers edit their answer from their own page.
     </p>
@@ -174,7 +176,11 @@ async function do_reset() {
                 @click="removing = i" />
       </div>
 
-      <Textarea v-model="f.label" rows="1" autoResize fluid aria-label="Question" />
+      <Textarea v-model="f.label" rows="1" autoResize fluid aria-label="Question"
+                placeholder="Question title, kept short: it's the accordion heading" />
+      <!-- Blank is saved as none (portal_content._help), and then nothing shows. -->
+      <Textarea v-model="f.help" rows="1" autoResize fluid aria-label="Extra text" :maxlength="1000"
+                placeholder="Extra text (optional): shown under the title when a volunteer opens the question" />
       <div class="q-row">
         <Select :modelValue="f.type" :options="TYPES" optionLabel="label" optionValue="value"
                 :disabled="f.key === data.flexible_key" aria-label="Type"

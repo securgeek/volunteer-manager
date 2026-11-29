@@ -431,22 +431,34 @@ async function signup() {
   })
 }
 
-// Ticks every acknowledgement and answers each unanswered choice on the current step.
+// The step's questions are an accordion (frontend QuestionAccordion.vue), and a closed panel's
+// controls are hidden: open each panel in turn and answer what's in it.
 async function answer_visible(page) {
-  for (const box of await page.$$('.p-checkbox input[id^="su-ack"]')) {
+  for (const header of await page.$$('.qa .p-accordionheader')) {
+    const open = await page.evaluate((el) =>
+      el.closest('.p-accordionpanel').classList.contains('p-accordionpanel-active'), header)
+    if (!open) { await header.click(); await sleep(250) }
+    await answer_open(page)
+  }
+}
+
+// Ticks the acknowledgement and answers an unanswered choice in the open panel.
+async function answer_open(page) {
+  const OPEN = '.p-accordionpanel-active'
+  for (const box of await page.$$(`${OPEN} .p-checkbox input[id^="su-ack"]`)) {
     if (!(await page.evaluate((el) => el.checked, box))) await box.click()
   }
-  const groups = await page.$$eval('input[type=radio][id^="su-"]', (els) =>
+  const groups = await page.$$eval(`${OPEN} input[type=radio][id^="su-"]`, (els) =>
     [...new Set(els.map((e) => e.name || e.id.split('-').slice(0, 2).join('-')))])
   for (const g of groups) {
-    const radios = await page.$$(`input[type=radio][id^="${g.startsWith('su-') ? g : 'su-' + g}"]`)
+    const radios = await page.$$(`${OPEN} input[type=radio][id^="${g.startsWith('su-') ? g : 'su-' + g}"]`)
     const any = await Promise.all(radios.map((r) => page.evaluate((el) => el.checked, r)))
     if (!any.includes(true) && radios.length) {
       // The last option is the plain one in the default questionnaire (no detail box).
       await radios[radios.length - 1].click()
     }
   }
-  for (const sel of await page.$$('.p-select')) {
+  for (const sel of await page.$$(`${OPEN} .p-select`)) {
     const empty = await page.evaluate((el) => el.classList.contains('p-select-empty') ||
       !!el.querySelector('.p-placeholder'), sel)
     if (!empty) continue

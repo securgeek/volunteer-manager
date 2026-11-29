@@ -19,6 +19,20 @@ In short:
    belongs to uid 70 (Deployment → Upgrading PostgreSQL).
 
 ### Added
+- **Signup steps as an accordion, with extra text.** The signup form's shifts and
+  additional-questions steps are now accordions, with one panel open at a time. On the shifts
+  step, the two shifts and "Also available if needed" come first, then the questions. Each
+  panel's title is its heading, with the answer and a Required / Optional / Done badge
+  beside it. Pressing Next with something missing opens the panel that needs it: the shifts
+  panel without two shifts picked, or the unanswered question. Every question has a new
+  optional **extra text** in the questionnaire editor, shown under the title when a
+  volunteer opens it; left blank, nothing extra shows. My info's edit form stays a flat list
+  and shows the extra text under each title.
+- **Shorter default questions.** The default questionnaire's long titles are now short
+  ("Arrive 15 minutes early", "Will you come to the Volunteer and Speaker Dinner?"), with
+  their wording moved to extra text. This only changes the form if you've never saved the
+  questionnaire. If you have, your saved questions stay as they are: shorten them in the
+  editor, or use **Reset to default** to pick up the new defaults.
 - **"Pick several" questions.** The questionnaire has a new question type for questions
   such as "Which positions would you like?". Volunteers tick any number of options, or up to
   a limit set with **Pick up to**. With **Rank them** on, they also put their picks in order

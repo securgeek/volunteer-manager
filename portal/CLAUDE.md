@@ -330,6 +330,11 @@ fails if they differ. **Edit both together.**
 - **The questionnaire's shape** is `validate_fields`: six types, keys `^[a-z][a-z0-9_]*$`
   unique across questions and follow-ups, an acknowledgement always required, a checkbox
   never, and `flexible`, if present, a checkbox (the scheduler's picker reads it).
+- **`help`**, on any question, is optional extra text shown under the title when the
+  question is opened (the signup form's questions are an accordion whose headings are the
+  titles). Plain text, line breaks kept, at most `MAX_HELP` (1000) characters; `_help`
+  strips it and the clean copy leaves it out when blank. The defaults use it: their long
+  titles were shortened (2026-11) and the wording moved here.
 - **`multi` (pick several)** has options but no follow-ups, `ranked` (bool, `multi` only) and
   an optional `max`: how many may be ticked, 1 to the number of options (on a `text`
   question `max` is the length). Its answer is a **list of option values**, in rank order

@@ -1,16 +1,12 @@
 <script setup>
-import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted, onUnmounted, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Button      from 'primevue/button'
 import InputText   from 'primevue/inputtext'
-import Textarea    from 'primevue/textarea'
-import RadioButton from 'primevue/radiobutton'
-import Checkbox    from 'primevue/checkbox'
-import Select      from 'primevue/select'
 import Tag         from 'primevue/tag'
 import Message     from 'primevue/message'
 import ShiftPicker from '../../components/ShiftPicker.vue'
-import MultiPick   from '../../components/MultiPick.vue'
+import QuestionAccordion from '../../components/QuestionAccordion.vue'
 import { portal_get, portal_post, APPLY_EMAIL_KEY, usePortalBranding } from '../../composables/usePortal.js'
 import { check, problem as rule_problem, signup_answers, multi_text, TOKEN, NAME_MAX, HANDLE_MAX } from '../../lib/portal_rules.js'
 
@@ -252,9 +248,21 @@ const step_problem = computed(() => {
 
 const show_problems = ref(false)
 
+const questions = useTemplateRef('questions')
+
 async function next() {
   show_problems.value = true
-  if (step_problem.value) return
+  if (step_problem.value) {
+    // A closed panel's message can't be seen: open the first one with a problem, the shifts
+    // panel first on step 2.
+    if (step.value === SHIFTS_STEP && draft.prefs.length !== 2) {
+      questions.value?.open_question('_shifts')
+      return
+    }
+    const f = step_fields.value.find(x => field_problem(x))
+    if (f) questions.value?.open_question(f.key)
+    return
+  }
   message.value = ''
   if (step.value === 1 && !name_hint_ack.value) {
     busy.value = true
@@ -278,6 +286,19 @@ function back() { message.value = ''; show_problems.value = false; step.value-- 
 // ── shifts ────────────────────────────────────────────────────────────────────
 // The picker itself is components/ShiftPicker.vue, shared with editing on ApplyMe.
 const slot_label = (key) => slots.value.find(t => t.key === key)?.label || key
+
+// Step 2's own accordion panels, before its questions: the picker's two halves.
+const shift_panels = computed(() => [
+  { key: '_shifts', title: 'Your two shifts', required: true,
+    help: "Pick exactly two shifts. They can't overlap, so two shifts on the same day have to " +
+          'be the first and the last.',
+    summary: draft.prefs.map((k, i) => `${i + 1}. ${slot_label(k)}`).join(', '),
+    done: draft.prefs.length === 2,
+    problem: draft.prefs.length === 2 ? '' : 'Pick exactly two shifts.' },
+  { key: '_extras', title: 'Also available if needed', required: false,
+    summary: draft.add_any ? 'Any time' : draft.extras.map(slot_label).join(', '),
+    done: draft.add_any || draft.extras.length > 0 },
+])
 
 // ── submit ────────────────────────────────────────────────────────────────────
 // Exactly the fields the portal takes, cleaned the way it cleans them. The draft comes back
@@ -437,50 +458,22 @@ const STEPS = ['About you', 'Shifts', 'Additional questions', 'Review']
       </div>
     </template>
 
-    <!-- 2. shifts: the picker, then the shift questions -->
-    <template v-if="step === SHIFTS_STEP">
-      <p>Pick <strong>exactly two</strong> shifts. They can't overlap, so two shifts on the same
-         day have to be the first and the last.</p>
-      <ShiftPicker :slots="slots" v-model:prefs="draft.prefs" v-model:extras="draft.extras"
-                   v-model:add-any="draft.add_any" id-prefix="su" />
-    </template>
-
-    <!-- 2 and 3: the questions for this step (signup_fields.py `section`) -->
-    <template v-if="step_fields.length">
-      <div v-for="f in step_fields" :key="f.key" class="field">
-        <template v-if="f.type === 'ack' || f.type === 'check'">
-          <div class="check">
-            <Checkbox v-model="draft.answers[f.key]" :inputId="`su-${f.key}`" binary />
-            <label :for="`su-${f.key}`">{{ f.label }}</label>
-          </div>
-        </template>
-        <template v-else>
-          <label :for="`su-${f.key}`">
-            {{ f.label }} <span v-if="!f.required" class="opt">(optional)</span>
-          </label>
-          <div v-if="f.type === 'choice'" class="choices">
-            <div v-for="o in f.options" :key="o.value">
-              <div class="check">
-                <RadioButton v-model="draft.answers[f.key]" :inputId="`su-${f.key}-${o.value}`"
-                             :name="f.key" :value="o.value" />
-                <label :for="`su-${f.key}-${o.value}`">{{ o.label }}</label>
-              </div>
-              <InputText v-if="o.detail && draft.answers[f.key] === o.value"
-                         v-model="draft.answers[o.detail.key]" :placeholder="o.detail.label"
-                         :maxlength="o.detail.max" class="detail" />
-            </div>
-          </div>
-          <MultiPick v-else-if="f.type === 'multi'" v-model="draft.answers[f.key]"
-                     :question="f" id-prefix="su" />
-          <Select v-else-if="f.type === 'select'" v-model="draft.answers[f.key]"
-                  :inputId="`su-${f.key}`" :options="f.options" optionLabel="label"
-                  optionValue="value" placeholder="Choose…" style="max-width:12rem;" />
-          <Textarea v-else-if="f.type === 'text'" v-model="draft.answers[f.key]"
-                    :id="`su-${f.key}`" :maxlength="f.max" rows="2" autoResize />
-        </template>
-        <small v-if="show_problems && field_problem(f)" class="problem">{{ field_problem(f) }}</small>
-      </div>
-    </template>
+    <!-- 2 and 3, as one accordion per step: on 2, the two shifts and "Also available" (the
+         shift picker's two halves), then the step's questions (signup_fields.py `section`).
+         Keyed by step, so each step opens on its own first unanswered panel. -->
+    <QuestionAccordion v-if="step === SHIFTS_STEP || step_fields.length" ref="questions"
+                       :key="step" :lead="step === SHIFTS_STEP ? shift_panels : []"
+                       :fields="step_fields" v-model:answers="draft.answers"
+                       :problem="field_problem" :show-problems="show_problems" id-prefix="su">
+      <template #_shifts>
+        <ShiftPicker part="shifts" :slots="slots" v-model:prefs="draft.prefs"
+                     v-model:extras="draft.extras" v-model:add-any="draft.add_any" id-prefix="su" />
+      </template>
+      <template #_extras>
+        <ShiftPicker part="extras" :slots="slots" v-model:prefs="draft.prefs"
+                     v-model:extras="draft.extras" v-model:add-any="draft.add_any" id-prefix="su" />
+      </template>
+    </QuestionAccordion>
 
     <!-- 4. review -->
     <template v-if="step === 4">
@@ -529,10 +522,6 @@ const STEPS = ['About you', 'Shifts', 'Additional questions', 'Review']
 .steps li.done { text-decoration: line-through; }
 .msg       { margin-bottom: 0.75rem; }
 .opt       { color: var(--p-text-muted-color); font-weight: normal; font-size: 0.85em; }
-.check     { display: flex; gap: 0.5rem; align-items: flex-start; }
-.check label { line-height: 1.4; }
-.choices   { display: flex; flex-direction: column; gap: 0.5rem; }
-.detail    { margin: 0.4rem 0 0 1.75rem; max-width: 20rem; }
 .problem   { color: var(--p-red-400); }
 .hint      { border: 1px solid var(--p-content-border-color); border-radius: 6px;
              padding: 0.9rem; margin-top: 1rem; }

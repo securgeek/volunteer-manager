@@ -84,7 +84,14 @@ The same dialog has three more tabs for the words volunteers see. Each has **Sav
   can ask a follow-up when picked. **Pick several** lets a volunteer tick more than one
   option. **Pick up to** limits how many (leave it blank for no limit), and **Rank them**
   has them put their picks in order, first choice at the top. Required means at least one.
-  The answer shows in Pending Volunteers and the volunteer list, numbered when ranked. You can change the questions at any time. Removing one keeps the
+  The answer shows in Pending Volunteers and the volunteer list, numbered when ranked.
+  The signup form shows each step one panel at a time, as an accordion: the shifts step
+  starts with the volunteer's two shifts and the shifts they're also available for, then
+  that step's questions. A question's
+  title is its heading, so keep titles short. Anything longer goes in the question's **extra
+  text**, which appears under the title when a volunteer opens the question. Leave it blank
+  and nothing extra shows. My info lists the editable questions all at once, each with its
+  extra text. You can change the questions at any time. Removing one keeps the
   answers already given, and the editor tells you how many there are first. The
   **flexible** question is used by the assignment picker: you can reword or remove it, but
   it stays a checkbox. Don't ask for anything sensitive, because answers are stored as plain

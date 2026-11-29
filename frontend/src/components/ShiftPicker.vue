@@ -11,6 +11,9 @@ import Tag      from 'primevue/tag'
 //   held      — keys the volunteer already holds, which stay pickable even when full: their
 //               place is already counted (portal routers/signup.py _check_picks).
 //   scheduled — keys they're assigned to; tagged, so dropping one is a visible choice.
+//   part      — 'all' (default: My info's flat form), or 'shifts' / 'extras' for one half,
+//               which signup puts in two accordion panels (QuestionAccordion). Bind every
+//               v-model on both halves: picking a shift also drops it from the extras.
 
 const props = defineProps({
   slots:     { type: Array, required: true },
@@ -20,6 +23,7 @@ const props = defineProps({
   held:      { type: Array, default: () => [] },
   scheduled: { type: Array, default: () => [] },
   idPrefix:  { type: String, default: 'sp' },
+  part:      { type: String, default: 'all', validator: v => ['all', 'shifts', 'extras'].includes(v) },
 })
 const emit = defineEmits(['update:prefs', 'update:extras', 'update:addAny'])
 
@@ -66,6 +70,7 @@ function toggle_extra(t) {
 </script>
 
 <template>
+  <template v-if="part !== 'extras'">
   <div v-for="d in days" :key="d.day_key" class="day">
     <h3>{{ d.day_str }}</h3>
     <!-- One click, one toggle. The checkbox is the control (mouse, and Space from the
@@ -89,7 +94,11 @@ function toggle_extra(t) {
     </div>
   </div>
 
-  <h3 class="extra-head">Also available if needed <span class="opt">(optional)</span></h3>
+  </template>
+
+  <template v-if="part !== 'shifts'">
+  <!-- In a panel the header names this section, so the heading is left out. -->
+  <h3 v-if="part === 'all'" class="extra-head">Also available if needed <span class="opt">(optional)</span></h3>
   <div class="check">
     <Checkbox :modelValue="addAny" :inputId="`${idPrefix}-any`" binary
               @update:modelValue="v => emit('update:addAny', v)" />
@@ -104,6 +113,7 @@ function toggle_extra(t) {
       </div>
     </template>
   </div>
+  </template>
 </template>
 
 <style scoped>

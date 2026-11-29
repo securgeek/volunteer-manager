@@ -45,8 +45,9 @@ src/
     ├── UserManager.vue      ← List/add/role/password/email/delete users, clear passkeys, invites, security alerts (organizer-only)
     ├── AuditLog.vue         ← Admin → Audit Log: where alerts go (+ Send test alert), the log filtered and paged
     ├── PortalLayout.vue     ← Volunteer pages' frame: logo header, title band, footer (Landing, ApplyShell)
-    ├── ShiftPicker.vue      ← The two-shifts-plus-extras picker, shared by signup and ApplyMe editing
+    ├── ShiftPicker.vue      ← The two-shifts-plus-extras picker, shared by signup and ApplyMe editing; `part` renders one half (signup's two panels)
     ├── MultiPick.vue        ← A "pick several" question (type multi): ticks, a limit, and up/down ranking; signup and ApplyMe
+    ├── QuestionAccordion.vue ← A signup step's questions as an accordion: title, answer and badge per header; extra text and control inside
     ├── ShiftFlags.vue       ← Banner over the schedule: shifts needing a replacement (Open), and dropped shifts (Unassign / Keep)
     ├── ShiftDemand.vue      ← Per timeslot: slots, open, offered (with overage), picks, remaining, ratio
     ├── VolunteerList.vue    ← Volunteers tab table: every volunteer, state, picks, answers, schedule, optional decrypted Email column
@@ -390,7 +391,19 @@ their `section` names: `shifts` under the shift picker on step 2, `additional` o
 are rendered by type (`choice`, `select`, `multi`, `check`, `ack`, `text`; a
 choice option may carry a `detail` text field). A `multi` question is `MultiPick.vue`, whose
 answer is an ordered array of option values; `multi_text` in `lib/portal_rules.js` turns one
-into words for the review step, `ApplyMe`, `PendingVolunteers` and `VolunteerList`. The draft lives in `localStorage`
+into words for the review step, `ApplyMe`, `PendingVolunteers` and `VolunteerList`.
+**Steps 2 and 3 are an accordion**, `components/QuestionAccordion.vue` (PrimeVue
+`Accordion`, one panel open). Step 2 starts with two `lead` panels, **Your two shifts** and
+**Also available if needed**, whose contents are `ShiftPicker`'s two halves (`part="shifts"`
+/ `"extras"`, passed in as slots named `_shifts` / `_extras`); Next on step 2 opens `_shifts`
+when there aren't exactly two picks. Every panel: header = title, answer summary and a Required / Optional / Done
+badge; body = the optional extra text (`help`, plain text, `white-space: pre-line`), the
+control, its problem, and Next question. It's keyed by step, takes `v-model:answers` and the
+page's `field_problem`, and exposes `open_question(key)`, which Next uses to open the first
+question with a problem. Tick boxes there say "I understand" / "Yes": the header is the
+question. **`ApplyMe`'s edit form stays flat** (blue rule per question, `.question` in
+`ApplyShell.vue`), with the extra text under each title. `tools/gather-screenshots`
+opens each panel before answering, since closed panels' controls are hidden. The draft lives in `localStorage`
 (`bsc_signup_draft`) as timeslot **keys** (`day_time`), so the tab the mail link opens continues
 where the first left off, and picks that are no longer offered are dropped with a note. Each
 timeslot lists the keys it `overlaps`, and a choice that would clash with the first pick is

@@ -283,8 +283,10 @@ MAX_LABEL = 500
 _KEY = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 _VALUE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$")
 
-# What the form asked before it was editable. Rendered in this order; `section` says which
-# signup step a question is on: "shifts" under the shift picker, "additional" the step after.
+# What the form asked before it was editable, with the long titles shortened (2026-11) and
+# their wording moved to `help`, the extra text under the title when a question is opened.
+# Rendered in this order; `section` says which signup step a question is on: "shifts" under
+# the shift picker, "additional" the step after.
 DEFAULT_FIELDS = [
     {
         "key": "experience", "section": "shifts", "type": "choice", "required": True,
@@ -301,21 +303,20 @@ DEFAULT_FIELDS = [
     {
         # Optional, unlike the acknowledgements: unticked is a real answer (False).
         "key": FLEXIBLE_KEY, "section": "shifts", "type": "check", "required": False,
-        "editable": True,
-        "label": "I'm flexible: an organizer may move me to a different shift on the same day "
-                 "if needed.",
+        "editable": True, "label": "Are you flexible about your shifts?",
+        "help": "If you tick Yes, an organizer may move you to a different shift on the same "
+                "day if needed.",
     },
     {
         "key": "ack_arrive_early", "section": "shifts", "type": "ack", "required": True,
-        "editable": False,
-        "label": "I understand that I must arrive at least 15 minutes before my scheduled "
-                 "volunteer time slot.",
+        "editable": False, "label": "Arrive 15 minutes early",
+        "help": "You must arrive at least 15 minutes before your scheduled volunteer time "
+                "slot.",
     },
     {
         "key": "ack_full_slot", "section": "shifts", "type": "ack", "required": True,
-        "editable": False,
-        "label": "I understand that I must volunteer for the entire time of my selected "
-                 "time slots.",
+        "editable": False, "label": "Stay for the whole shift",
+        "help": "You must volunteer for the entire time of your selected time slots.",
     },
     {
         "key": "tshirt", "section": "additional", "type": "select", "required": True,
@@ -325,8 +326,8 @@ DEFAULT_FIELDS = [
     {
         "key": "dinner", "section": "additional", "type": "choice", "required": True,
         "editable": True,
-        "label": "Will you be attending the Volunteer and Speaker Dinner (held the night "
-                 "before the conference)?",
+        "label": "Will you come to the Volunteer and Speaker Dinner?",
+        "help": "It's held the night before the conference.",
         "options": [{"value": "yes", "label": "Yes"}, {"value": "no", "label": "No"},
                     {"value": "unsure", "label": "I'm not sure yet"}],
     },
@@ -337,13 +338,37 @@ DEFAULT_FIELDS = [
 ]
 
 _FIELD_KEYS = {"key", "section", "type", "required", "editable", "label", "options", "max",
-               "ranked"}
+               "ranked", "help"}
+MAX_HELP = 1000
 
 
 def _bool(raw: Any, where: str) -> bool:
     if not isinstance(raw, bool):
         raise ContentError(f"{where} must be true or false")
     return raw
+
+
+def _help(raw: Any, where: str) -> str:
+    """A question's extra text: plain, line breaks allowed, shown under its title when opened.
+
+    Args:
+        raw: The value; ``None`` is none.
+        where: The question, for errors.
+
+    Returns:
+        The text, stripped, with Windows line endings made plain; ``""`` when blank.
+
+    Raises:
+        ContentError: Not text, or longer than ``MAX_HELP``.
+    """
+    if raw is None:
+        return ""
+    if not isinstance(raw, str):
+        raise ContentError(f"{where}'s extra text must be text")
+    text = raw.replace("\r\n", "\n").strip()
+    if len(text) > MAX_HELP:
+        raise ContentError(f"{where}'s extra text must be at most {MAX_HELP} characters")
+    return text
 
 
 def _limit(raw: Any, where: str, top: int) -> int:
@@ -395,7 +420,8 @@ def validate_fields(raw: Any) -> list:
         raw: A list of questions, each ``key``, ``section``, ``type``, ``required``,
             ``editable`` and ``label``, plus ``options`` (choice, select, multi), ``max``
             (text: its length; multi: the most options a volunteer may tick, optional) and
-            ``ranked`` (multi: whether the ticked options are put in order).
+            ``ranked`` (multi: whether the ticked options are put in order), and an optional
+            ``help`` on any question: extra text, left out when blank.
 
     Returns:
         A clean copy, in the same order.
@@ -427,6 +453,9 @@ def validate_fields(raw: Any) -> list:
                  "required": _bool(field.get("required"), f"{where}'s required"),
                  "editable": _bool(field.get("editable", False), f"{where}'s editable"),
                  "label": _text(field.get("label"), f"{where}'s label", MAX_LABEL)}
+        help_text = _help(field.get("help"), where)
+        if help_text:
+            clean["help"] = help_text
         if kind == "ack" and not clean["required"]:
             raise ContentError(f"{where}: an acknowledgement is always required")
         if kind == "check" and clean["required"]:
