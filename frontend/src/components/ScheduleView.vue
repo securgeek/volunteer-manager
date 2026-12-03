@@ -237,6 +237,29 @@ function on_schedule_updated(new_schedule) {
 
 .empty-msg { color: var(--p-text-muted-color); font-style: italic; }
 
+/* ── phones ───────────────────────────────────────────────────────────────── */
+/* The 10rem time sidebar and 145px chips left room for one chip a row. Here the times
+   become a row above the chips that scrolls sideways, like the day tabs, and the chips go
+   two a row (Timeslot.vue shrinks them at the same breakpoint). */
+@media (max-width: 600px) {
+  .day-body { flex-direction: column; min-height: 0; }
+  .time-nav {
+    flex-direction: row;
+    width: auto;
+    overflow-x: auto;
+    padding: 0 0 0.5rem;
+    border-right: none;
+    border-bottom: 1px solid var(--p-content-border-color);
+  }
+  .time-item { flex-shrink: 0; padding: 0.4rem 0.7rem; font-size: 0.85rem; }
+  .cat-area  { padding: 0.75rem 0 0.5rem; gap: 1rem; }
+  .chip-row  {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem 0.4rem;
+  }
+}
+
 .logo-watermark {
   position: absolute;
   top: 0;

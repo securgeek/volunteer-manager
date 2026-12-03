@@ -65,3 +65,12 @@
   font-size: 0.85em;
 }
 .sep { color: var(--p-text-muted-color); }
+
+/* Phones (main.css makes the dialog full-screen and lets tables scroll sideways): an add
+   row's fields each take a full line, whatever width they set inline; buttons stay their
+   own size. */
+@media (max-width: 600px) {
+  .se-table th,
+  .se-table td { padding: 0.4rem 0.5rem; }
+  .add-row > :not(.p-button) { flex: 1 1 100%; width: 100% !important; min-width: 0 !important; }
+}

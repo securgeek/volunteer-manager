@@ -210,7 +210,7 @@ function ago(iso) {
 <template>
   <Dialog v-model:visible="visible" header="Volunteer Portal"
           :style="{ width: '58rem', maxWidth: '96vw' }" modal>
-   <Tabs v-model:value="tab">
+   <Tabs v-model:value="tab" scrollable>
     <TabList>
       <Tab value="status">Status</Tab>
       <Tab value="landing">Landing page</Tab>
@@ -370,5 +370,13 @@ function ago(iso) {
 .hint code, .section code {
   background: var(--p-content-background); border: 1px solid var(--p-content-border-color);
   border-radius: 3px; padding: 0.05rem 0.3rem; font-size: 0.74rem;
+}
+
+/* Phones (main.css makes the dialog full-screen and lets .streams scroll sideways): the
+   header wraps rather than pushing its buttons off the edge. */
+@media (max-width: 600px) {
+  .hdr  { flex-wrap: wrap; gap: 0.5rem; }
+  .url  { max-width: 100%; }
+  .err  { max-width: 10rem; }
 }
 </style>

@@ -331,22 +331,22 @@ async function add_user() {
                   size="small" :disabled="is_self(user)"
                   @change="set_role(user)"
                   style="width:9rem;" />
-          <span class="email" :class="{ muted: !user.email }">
+          <span class="email c-wide" :class="{ muted: !user.email }">
             <span class="email-text">{{ user.email || '—' }}</span>
             <Button size="small" icon="pi pi-pencil" severity="secondary" variant="text"
                     v-tooltip.top="'Edit email'"
                     :class="{ 'active-action': email_uid === user.user_id }"
                     @click="toggle_email(user)" />
           </span>
-          <span class="muted">{{ fmt_date(user.last_login_at) }}</span>
-          <span class="muted center">
+          <span class="muted c-wide c-stat" data-label="Last login">{{ fmt_date(user.last_login_at) }}</span>
+          <span class="muted center c-stat" data-label="Failed logins">
             <span v-if="user.failed_login_cnt > 0" class="warn-badge">
               {{ user.failed_login_cnt }}
             </span>
             <span v-else>—</span>
           </span>
-          <span class="muted center">{{ user.passkey_count || '—' }}</span>
-          <span class="center">
+          <span class="muted center c-stat" data-label="Passkeys">{{ user.passkey_count || '—' }}</span>
+          <span class="center c-stat" data-label="Security alerts">
             <Checkbox v-model="user.audit_alerts" binary
                       :disabled="user.role !== 'organizer' && !user.audit_alerts"
                       :aria-label="`Security alert emails for ${user.username}`"
@@ -531,5 +531,23 @@ async function add_user() {
 .add-form    { margin-top: 0.75rem; }
 .add-grid    {
   display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: flex-start;
+}
+
+/* Phones (main.css makes the dialog full-screen at the same breakpoint): the 8-column row
+   becomes a card, two cells a line, each stat labelled from its data-label since the
+   header row is hidden. DOM order is the card order: name | role, email, last login,
+   failed | passkeys, alerts | actions. */
+@media (max-width: 600px) {
+  .header-row { display: none; }
+  .user-row   { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.35rem 0.5rem;
+                padding: 0.6rem 0.25rem; }
+  .c-wide     { grid-column: 1 / -1; }
+  .c-stat     { display: flex; align-items: center; gap: 0.4rem; justify-content: flex-start;
+                text-align: left; font-size: 0.85rem; }
+  .c-stat::before { content: attr(data-label) ":"; color: var(--p-text-muted-color); }
+  .invite-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem 0.5rem; }
+  .invite-row > span:nth-child(2) { grid-column: 1; grid-row: 2; overflow-wrap: anywhere; }
+  .invite-row > span:nth-child(3) { grid-column: 1 / -1; grid-row: 3; font-size: 0.85rem; }
+  .invite-row > .p-button         { grid-column: 2; grid-row: 1 / 3; }
 }
 </style>

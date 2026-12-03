@@ -45,7 +45,7 @@ defineExpose({ open })
     <Message v-if="err" severity="error" :closable="true" @close="err = ''"
              style="margin-bottom:1rem;">{{ err }}</Message>
 
-    <Tabs value="categories">
+    <Tabs value="categories" scrollable>
       <TabList>
         <Tab value="categories">Categories</Tab>
         <Tab value="days">Days</Tab>

@@ -272,6 +272,17 @@ Both places that pick a color (`EditorCategories`, `BuildSchedule`) use PrimeVue
 `ColorPicker`, which works in **bare hex with no `#`** — hence the `.slice(1)` going in and
 `norm_color()` coming back out. `upsert_category` accepts either form.
 
+## Schedule view on phones
+
+At `max-width: 600px` (the breakpoint `PortalLayout.vue` uses) `ScheduleView` stacks the
+time list above the chips as a sideways-scrolling row, and `.chip-row` becomes a two-column
+grid. `Timeslot` has a matching block: no `min-width` (the grid column sets the width),
+tighter padding and type, the title cut with an ellipsis (room kept for the note icon via
+`.has-note`), and the check-in glows at half their spread so neighbours don't run together.
+The same 600px also drives the page padding and dialogs in `assets/main.css` and the
+dialog blocks listed under Dialog patterns; change them together. Wider screens are
+unchanged.
+
 ## Time keys
 
 `schedule-editor/time_keys.js` derives a `time_key` that no other range already claims. Keys
@@ -488,6 +499,16 @@ Two patterns in use — pick the one that fits:
    Example: `EmailKeyManager.open()`, `UserManager.open()`.
 
 Never mutate props. Spread-copy into a local `ref`: `const local = ref({ ...props.pos })`.
+
+**On phones** (`max-width: 600px`, organizer app only) `assets/main.css` makes every
+`.p-dialog` full-screen, overriding the inline `:style` width with `!important` (dialogs are
+teleported to `<body>`, so this can't live in a component). It also caps inline-width
+fields at `max-width: 100%` and lets plain `<table>`s scroll sideways. A new dialog gets all
+of this for free; still, don't lay its content out in fixed widths. Dense dialogs add their
+own phone block at the same breakpoint: `UserManager` turns each row into a labelled card
+(the stat cells' `data-label`), `AuditLog` stacks the filters and scrolls the DataTable,
+`PortalStatus` wraps its header, and `schedule-editor/editor.css` stacks add rows. Tabs in
+a dialog are `scrollable`.
 
 ## Role gating
 

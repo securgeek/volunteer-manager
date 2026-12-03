@@ -263,4 +263,14 @@ defineExpose({ open })
 .more      { display: flex; justify-content: center; }
 :deep(.alert-row) { background: color-mix(in srgb, var(--p-red-500) 12%, transparent); }
 :deep(.high-row)  { background: color-mix(in srgb, var(--p-orange-500) 8%, transparent); }
+
+/* Phones (main.css makes the dialog full-screen at the same breakpoint): each filter takes
+   a full line, and the table keeps its columns and scrolls sideways. */
+@media (max-width: 600px) {
+  .filters > :is(.f-event, .f-sev, .f-src, .f-short) { width: 100%; }
+  .card      { padding: 0.6rem 0.75rem; }
+  .card-head { flex-wrap: wrap; gap: 0.5rem; }
+  :deep(.p-datatable-table-container) { overflow-x: auto; }
+  :deep(.p-datatable-table) { min-width: 46rem; }
+}
 </style>

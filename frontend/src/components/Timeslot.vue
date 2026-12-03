@@ -45,7 +45,7 @@ const isPast = computed(() => {
        :class="[pos.category, pos.checked_in ? 'checkin-green' : (pos.vol_id && isPast ? 'checkin-red' : ''),
                 { 'needs-replacement': pos.needs_replacement }]"
        :title="pos.needs_replacement ? 'Needs a replacement: this volunteer cancelled or is inactive' : undefined">
-    <div class="ts-title">
+    <div class="ts-title" :class="{ 'has-note': pos.has_note }">
       {{ pos.title }}
       <i v-if="pos.has_note" class="pi pi-comment note-icon" />
     </div>
@@ -120,5 +120,26 @@ hr        { margin: 6px 0; border-color: currentColor; opacity: 0.3; }
 @keyframes pulse-red {
   0%, 100% { box-shadow: 0 0 8px 3px #ef4444; }
   50%       { box-shadow: 0 0 16px 7px #ef4444; }
+}
+
+/* Phones: two chips a row (ScheduleView's .chip-row sets the columns), so the chip takes
+   the column's width instead of setting its own, and everything inside is tighter. Same
+   breakpoint as ScheduleView. */
+@media (max-width: 600px) {
+  .ts-chip  { min-width: 0; padding: 6px 8px; border-radius: 12px; }
+  .ts-title { font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; }
+  .ts-title.has-note { padding-right: 0.9rem; }
+  .note-icon { top: 1px; right: 0; font-size: 0.75rem; }
+  .ts-vol   { font-size: 0.85em; overflow-wrap: anywhere; }
+  hr        { margin: 3px 0; }
+  .empty-slot { padding: 1px 8px; margin-top: 2px; }
+  .replace-tag { margin-top: 2px; }
+  /* Half the spread, so neighbours' glows don't run together at the tighter gap. */
+  .checkin-green { box-shadow: 0 0 5px 2px #22c55e; }
+  .checkin-red   { box-shadow: 0 0 5px 2px #ef4444; animation-name: pulse-red-small; }
+}
+@keyframes pulse-red-small {
+  0%, 100% { box-shadow: 0 0 4px 1px #ef4444; }
+  50%       { box-shadow: 0 0 8px 3px #ef4444; }
 }
 </style>

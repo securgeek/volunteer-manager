@@ -73,6 +73,16 @@ In short:
   than 10 s for a slot is a 429, which the portal shows as the message above.
 
 ### Changes
+- **The admin site fits a phone.** On a narrow screen:
+  - **Schedule tab:** the times are a row above the chips, scrolled sideways like the days,
+    and the chips are smaller and sit two to a row. Before, the times took a column down the
+    left and only one chip fit per row.
+  - **Dialogs** fill the screen instead of running off its edges. User Management shows each
+    user as a card, the Audit Log's filters stack and its table scrolls sideways, and the
+    Schedule Editor's add rows stack.
+  - Less padding around the page.
+
+  Wider screens look as before.
 - **Overbook by rounds up.** A timeslot's signup capacity is now its slots plus the overage,
   rounded up rather than down, so any overage above 0% gives every timeslot at least one
   extra place (4 slots at 20% offer 5, not 4). Shift Demand's **offered** uses the same

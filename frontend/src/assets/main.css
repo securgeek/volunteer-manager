@@ -10,3 +10,36 @@
 html.dark-app body {
   background-color: rgba(250, 250, 250, .16);
 }
+
+/* ── Phones (organizer app) ──────────────────────────────────────────────────
+   600px is the breakpoint ScheduleView and Timeslot use too; change them together. */
+@media (max-width: 600px) {
+  html.dark-app #app { padding: 1rem 0.5rem; }
+
+  /* Every dialog fills the screen. Each sets its own width inline (26rem to 78rem, all
+     wider than a phone), hence !important. Dialogs are teleported to <body>, so this has
+     to be global rather than in each component. */
+  html.dark-app .p-dialog {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    border-radius: 0;
+  }
+  html.dark-app .p-dialog-header  { padding: 0.75rem 0.75rem 0.5rem; }
+  html.dark-app .p-dialog-title   { overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+                                    font-size: 1.05rem; }
+  html.dark-app .p-dialog-content { padding: 0 0.75rem 0.75rem; flex: 1; }
+  html.dark-app .p-dialog-footer  { padding: 0.5rem 0.75rem 0.75rem; }
+
+  /* Safety nets inside any dialog: a field with a fixed inline width can't push past the
+     edge, and a plain table scrolls sideways instead of overflowing. */
+  html.dark-app .p-dialog-content :is(.p-inputtext, .p-select, .p-inputnumber, .p-textarea) {
+    max-width: 100%;
+  }
+  html.dark-app .p-dialog-content table:not(.p-datatable-table) {
+    display: block;
+    overflow-x: auto;
+  }
+}
