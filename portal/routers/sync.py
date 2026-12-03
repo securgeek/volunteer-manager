@@ -502,10 +502,33 @@ def _public_contact(payload: dict) -> tuple[Optional[str], Optional[str], Option
             _public_link(payload.get("code_of_conduct_url"), "code_of_conduct_url"))
 
 
+def _conference_dates(raw: Any) -> Optional[str]:
+    """The branding's conference dates, checked: one line of plain text, as the scheduler checks.
+
+    The pages show it as text only. Absent from a scheduler older than portal schema v9.
+
+    Args:
+        raw: The pushed value.
+
+    Returns:
+        The dates, or ``None`` when absent or blank.
+
+    Raises:
+        HTTPException 400: Not text, too long, or holding a control character.
+    """
+    if raw in (None, ""):
+        return None
+    if (not isinstance(raw, str) or len(raw) > MAX_CONFERENCE_DATES
+            or any(ord(c) < 32 or ord(c) == 127 for c in raw)):
+        raise HTTPException(status_code=400,
+                            detail="conference_dates must be one line of plain text")
+    return raw
+
+
 @router.post("/api/sync/branding")
 async def push_branding(body: bytes = Depends(verified_body),
                         conn: sqlite3.Connection = Depends(db.get_db)):
-    """Conference title, the theme logo, its favicon, the header logo, and the public contact.
+    """Conference title, the theme logo, its favicon, the header logo, the contact and dates.
 
     The scheduler sends data URLs because that is how it stores them; the portal decodes once
     and keeps bytes, so it can serve them with an ETag instead of inlining megabytes of base64
@@ -541,6 +564,7 @@ async def push_branding(body: bytes = Depends(verified_body),
                                 detail="logo/favicon base64 is malformed") from None
 
     contact_email, conference_url, coc_url = _public_contact(payload)
+    dates = _conference_dates(payload.get("conference_dates"))
     logo, logo_mime = _decode(payload.get("logo"))
     favicon, _ = _decode(payload.get("favicon"))
     # Absent from a scheduler that predates it: that reads as "no header logo".
@@ -548,17 +572,18 @@ async def push_branding(body: bytes = Depends(verified_body),
     conn.execute(
         "INSERT INTO branding (id, app_title, portal_title, logo, logo_mime, favicon, "
         "header_logo, header_logo_mime, contact_email, conference_url, code_of_conduct_url, "
-        "content_hash, pushed_at) "
-        "VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+        "conference_dates, content_hash, pushed_at) "
+        "VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
         "ON CONFLICT(id) DO UPDATE SET app_title = excluded.app_title, "
         "portal_title = excluded.portal_title, logo = excluded.logo, "
         "logo_mime = excluded.logo_mime, favicon = excluded.favicon, "
         "header_logo = excluded.header_logo, header_logo_mime = excluded.header_logo_mime, "
         "contact_email = excluded.contact_email, conference_url = excluded.conference_url, "
         "code_of_conduct_url = excluded.code_of_conduct_url, "
+        "conference_dates = excluded.conference_dates, "
         "content_hash = excluded.content_hash, pushed_at = excluded.pushed_at",
         (payload.get("app_title"), payload.get("portal_title"), logo, logo_mime, favicon,
-         header_logo, header_logo_mime, contact_email, conference_url, coc_url,
+         header_logo, header_logo_mime, contact_email, conference_url, coc_url, dates,
          incoming_hash, clock.now_iso()),
     )
     return _record_op(conn, op_id, {"ok": True, "logo_bytes": len(logo or b""),
@@ -768,6 +793,7 @@ _ADDR = re.compile(r"^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$")
 _CONTACT_ADDR = re.compile(
     r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$")
 MAX_BRANDING_TEXT = 300
+MAX_CONFERENCE_DATES = 60
 _ADMIN_PATHS = {"invite": "/admin/invite?t=", "reset": "/admin/reset?t=",
                 "signup_invite": "/apply/signup?invite=", "alert": "/admin/audit"}
 # Security alerts from the scheduler (backend/alerts.py). Their own allowance, so a burst of

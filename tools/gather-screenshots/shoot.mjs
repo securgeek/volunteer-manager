@@ -208,6 +208,7 @@ async function wizard() {
     log('conference details')
     await page.waitForSelector('#conf-title')
     await fill(page, '#conf-title', CONFERENCE.title)
+    await fill(page, '#conf-dates', CONFERENCE.conference_dates)
     await fill(page, '#conf-email', CONFERENCE.contact_email)
     await fill(page, '#conf-url', CONFERENCE.conference_url)
     await fill(page, '#conf-coc', CONFERENCE.code_of_conduct_url)

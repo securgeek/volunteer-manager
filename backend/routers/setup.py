@@ -366,11 +366,14 @@ def setup_import_volunteers(
     return {"inserted": inserted, "skipped": skipped, "errors": errors}
 
 
-# The conference's public contact details, set with the title (setup wizard, App Settings) and
-# pushed to the portal with the branding, where they become links on public pages. Each is
-# optional; blank removes it and the pages leave that line out.
-CONFERENCE_FIELDS = ("contact_email", "conference_url", "code_of_conduct_url")
+# The conference's public details, set with the title (setup wizard, App Settings) and pushed
+# to the portal with the branding: the contact address and links become links on public
+# pages, and the dates (free text, "May 29–31, 2027") sit in their header. Each is optional;
+# blank removes it and the pages leave it out.
+CONFERENCE_FIELDS = ("contact_email", "conference_url", "code_of_conduct_url",
+                     "conference_dates")
 MAX_CONFERENCE_FIELD = 300
+MAX_CONFERENCE_DATES = 60
 # One plain address: no display name, list or spaces. The same shape the mail relay accepts.
 _CONTACT_EMAIL = re.compile(
     r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$")
@@ -422,6 +425,29 @@ def clean_public_link(raw: Optional[str], what: str) -> str:
     return link
 
 
+def clean_conference_dates(raw: Optional[str]) -> str:
+    """Check the conference dates the volunteer pages' header shows.
+
+    Free text, so organizers can write "May 2027" before the days are fixed. The pages show it
+    as text only, never as HTML.
+
+    Args:
+        raw: What the organizer typed. Surrounding whitespace is ignored.
+
+    Returns:
+        The dates, or ``""`` for blank.
+
+    Raises:
+        HTTPException 400: Longer than ``MAX_CONFERENCE_DATES`` or holds a control character.
+    """
+    dates = (raw or "").strip()
+    if len(dates) > MAX_CONFERENCE_DATES or any(ord(c) < 32 or ord(c) == 127 for c in dates):
+        raise HTTPException(status_code=400,
+                            detail=f"The conference dates must be one line of at most "
+                                   f"{MAX_CONFERENCE_DATES} characters")
+    return dates
+
+
 @router.get("/api/app_config")
 def app_config(db: PgClient = Depends(get_db)):
     """Return public application configuration; no authentication required.
@@ -431,9 +457,10 @@ def app_config(db: PgClient = Depends(get_db)):
 
     Returns:
         dict with keys ``title``, ``logo``, ``favicon``, ``header_logo``, ``event_tz`` and
-        the three ``CONFERENCE_FIELDS``: the configured app title, the year's theme logo and
+        the four ``CONFERENCE_FIELDS``: the configured app title, the year's theme logo and
         its 32x32 favicon (data URLs), the header logo the volunteer pages show top left (data
-        URL), the timezone shift times are in, and the public contact address and links.
+        URL), the timezone shift times are in, the public contact address and links, and the
+        conference dates.
         ``title`` defaults to ``"Conference Scheduler"`` and ``event_tz`` to
         ``checkin_codes.DEFAULT_TZ`` if not yet set; the images are ``None`` and the
         conference fields ``""`` if not set. All of it is shown on public pages anyway.
@@ -441,7 +468,8 @@ def app_config(db: PgClient = Depends(get_db)):
     rows = {r["app_key"]: r["val"] for r in db.execute(
         "SELECT app_key, val FROM app_kv "
         "WHERE app_key IN ('app_title', 'app_logo', 'app_favicon', 'app_header_logo', "
-        "'event_tz', 'contact_email', 'conference_url', 'code_of_conduct_url');"
+        "'event_tz', 'contact_email', 'conference_url', 'code_of_conduct_url', "
+        "'conference_dates');"
     ).fetchall()}
     return {
         "title":       rows.get("app_title", "Conference Scheduler"),
@@ -503,12 +531,13 @@ def setup_set_title(
     contact_email: Optional[str] = Form(default=None),
     conference_url: Optional[str] = Form(default=None),
     code_of_conduct_url: Optional[str] = Form(default=None),
+    conference_dates: Optional[str] = Form(default=None),
     s_data: dict = Depends(RoleChecker("organizer")),
     db: PgClient = Depends(get_db),
 ):
-    """Store the conference's title, and optionally its public contact address and links.
+    """Store the conference's title, and optionally its public contact details and dates.
 
-    The setup wizard and App Settings both use this. With ``with_contact`` set, the three
+    The setup wizard and App Settings both use this. With ``with_contact`` set, the four
     conference fields are all taken as sent, and a blank or missing one is removed, so the
     volunteer pages leave that line out. Without it (the wizard's Skip) they keep their stored
     values. A flag rather than "missing means unchanged", because FastAPI reads an empty form
@@ -517,10 +546,11 @@ def setup_set_title(
     Args:
         request: Starlette Request; used for audit logging.
         title: Display title for the application; must be non-empty.
-        with_contact: Replace the three conference fields with what this request sends.
+        with_contact: Replace the four conference fields with what this request sends.
         contact_email: The address the volunteer pages give for questions.
         conference_url: The conference's website, linked from the volunteer pages.
         code_of_conduct_url: The code of conduct, linked from the volunteer pages.
+        conference_dates: When the conference is, as text for the volunteer pages' header.
         s_data: Injected session dict; requires organizer role.
         db: Injected database connection.
 
@@ -539,7 +569,8 @@ def setup_set_title(
         given = {"contact_email": clean_contact_email(contact_email),
                  "conference_url": clean_public_link(conference_url, "website"),
                  "code_of_conduct_url": clean_public_link(code_of_conduct_url,
-                                                          "code of conduct link")}
+                                                          "code of conduct link"),
+                 "conference_dates": clean_conference_dates(conference_dates)}
     db.execute(
         "INSERT INTO app_kv (app_key, val) VALUES ('app_title', ?) "
         "ON CONFLICT(app_key) DO UPDATE SET val = excluded.val;",

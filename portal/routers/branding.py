@@ -20,17 +20,17 @@ router = APIRouter(dependencies=[Depends(validation.strict_request)])
 
 @router.get("/api/portal/branding")
 def branding(conn: sqlite3.Connection = Depends(db.get_db)):
-    """Title, contact details, and whether each image exists, for the page shell to render.
+    """Title, contact details, dates, and whether each image exists, for the page shell.
 
-    The contact address and links are ``""`` when the organizers haven't set them, and the
-    pages then leave that line out.
+    The contact address, links and conference dates are ``""`` when the organizers haven't
+    set them, and the pages then leave them out.
 
     Args:
         conn: The database connection.
     """
     row = conn.execute(
         "SELECT app_title, portal_title, content_hash, contact_email, conference_url, "
-        "code_of_conduct_url, LENGTH(logo) AS logo_len, "
+        "code_of_conduct_url, conference_dates, LENGTH(logo) AS logo_len, "
         "LENGTH(favicon) AS fav_len, LENGTH(header_logo) AS header_len "
         "FROM branding WHERE id = 1"
     ).fetchone()
@@ -38,7 +38,7 @@ def branding(conn: sqlite3.Connection = Depends(db.get_db)):
         # Nothing pushed yet: a neutral shell beats an empty header.
         return {"title": "Volunteer Portal", "has_logo": False, "has_favicon": False,
                 "has_header_logo": False, "content_hash": None, "contact_email": "",
-                "conference_url": "", "code_of_conduct_url": ""}
+                "conference_url": "", "code_of_conduct_url": "", "conference_dates": ""}
     return {
         "title": row["portal_title"] or row["app_title"] or "Volunteer Portal",
         "has_logo": bool(row["logo_len"]),
@@ -48,6 +48,7 @@ def branding(conn: sqlite3.Connection = Depends(db.get_db)):
         "contact_email": row["contact_email"] or "",
         "conference_url": row["conference_url"] or "",
         "code_of_conduct_url": row["code_of_conduct_url"] or "",
+        "conference_dates": row["conference_dates"] or "",
     }
 
 

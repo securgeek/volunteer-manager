@@ -56,6 +56,9 @@ const brand_src = computed(() => {
           <img v-if="brand_src" :src="brand_src" :alt="branding.title" class="brand-logo" />
           <strong v-else class="brand-title">{{ branding.title }}</strong>
         </RouterLink>
+        <p v-if="branding.conference_dates" class="header-dates">
+          {{ branding.conference_dates }}
+        </p>
         <nav class="header-nav">
           <button v-if="signedIn" type="button" class="nav-btn" @click="sign_out">Sign out</button>
           <a v-if="site_host" :href="branding.conference_url">{{ site_host }}</a>
@@ -106,8 +109,21 @@ const brand_src = computed(() => {
 }
 
 .portal-header { background: var(--bsc-header-bg); }
-.header-row    { display: flex; align-items: center; justify-content: space-between;
-                 gap: 1rem; min-height: 5rem; flex-wrap: wrap; }
+/* Three columns, the outer two equal, so the dates sit at the true centre of the bar however
+   wide the logo and the links are. Narrow screens put the dates on their own line below. */
+.header-row    { display: grid; grid-template-columns: 1fr auto 1fr;
+                 grid-template-areas: "brand dates nav"; align-items: center;
+                 column-gap: 1rem; min-height: 5rem; }
+.brand         { grid-area: brand; justify-self: start; }
+.header-dates  { grid-area: dates; margin: 0; text-align: center;
+                 font-family: var(--bsc-heading-font); font-weight: 600; font-size: 1rem;
+                 color: var(--bsc-heading); }
+.header-nav    { grid-area: nav; justify-self: end; }
+@media (max-width: 600px) {
+  .header-row   { grid-template-columns: auto 1fr;
+                  grid-template-areas: "brand nav" "dates dates"; }
+  .header-dates { padding-bottom: 0.75rem; }
+}
 .brand         { display: inline-flex; align-items: center; text-decoration: none; }
 .brand-logo    { height: 4rem; max-width: 10rem; object-fit: contain; padding: 0.5rem 0; }
 .brand-title   { font-family: var(--bsc-heading-font); color: var(--bsc-heading);

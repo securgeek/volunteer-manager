@@ -146,9 +146,11 @@ Source Sans 400 body text at 17px. The organizer app keeps Noir dark.
   `Landing.vue` and `apply/ApplyShell.vue`. The header has no Volunteer / Sign in links (the
   pages have their own buttons), only the conference's website (by host name), plus
   **Sign out** when `signed-in` is set: ApplyShell passes the route's `meta.signedIn`, which
-  only `/apply/me` has.
-- **The conference's contact details** (`contact_email`, `conference_url`,
-  `code_of_conduct_url`) come from `/api/portal/branding` via `usePortalBranding()`, set by
+  only `/apply/me` has. Between the logo and the links, centred on the bar (a
+  `1fr auto 1fr` grid), are the **conference dates** (`conference_dates`, free text, as
+  typed); below 600px they move to their own line.
+- **The conference's contact details and dates** (`contact_email`, `conference_url`,
+  `code_of_conduct_url`, `conference_dates`) come from `/api/portal/branding` via `usePortalBranding()`, set by
   organizers in the wizard's first step or App Settings (`setup/SetTitle.vue`, which sends
   them with `with_contact=true`). `PortalLayout`'s header and footer, `Landing.vue`'s notes
   and `ApplySignup.vue`'s expired-invite card use them, and leave out whatever is `''`. Never
@@ -173,8 +175,8 @@ Source Sans 400 body text at 17px. The organizer app keeps Noir dark.
   portal renders that Markdown with raw HTML and images off and only web/email links
   (`portal/CLAUDE.md` → Editable content), so it's the one place `v-html` takes server text.
   The cards (`roles`) are data. The buttons stay in the page. The intro's first paragraph is
-  styled as the lead. The event date is left out on purpose; `/apply/` already says whether
-  signup is open.
+  styled as the lead. The landing copy leaves the event date out on purpose (it's in the
+  header, from App Settings); `/apply/` already says whether signup is open.
 - **The content editors** are tabs in the Volunteer Portal dialog (`PortalStatus.vue`):
   `portal-content/LandingEditor.vue`, `QuestionnaireEditor.vue` and `InviteEditor.vue`,
   sharing `composables/usePortalContent.js` (one fetch of `/api/admin/portal/content`). Each

@@ -23,9 +23,10 @@ A fresh install opens the setup wizard:
 
 1. **Create the admin account**, the first organizer. This step locks once any account exists.
 2. **Sign in.**
-3. **Your conference**: its name, and how volunteers can reach you: a contact email, the
-   conference website and its code of conduct. Then the logo. The volunteer pages show all of
-   them, and leave out anything blank. Everything can be skipped and changed later in
+3. **Your conference**: its name, its dates, and how volunteers can reach you: a contact
+   email, the conference website and its code of conduct. Then the logo. The volunteer pages
+   show all of them, and leave out anything blank. The dates are shown as you type them
+   ("May 29–31, 2027") in the middle of the pages' top bar. Everything can be skipped and changed later in
    **Admin → App Settings**.
 4. **Set up the schedule.** Either build it in the wizard (days, then categories, then times,
    then a grid of how many people each position needs at each time) or import a CSV.
@@ -59,8 +60,8 @@ Open **Call for Volunteers → Volunteer Portal**:
   no email key, and as full when no two timeslots with space remain.
 - **Overbook by** lets more volunteers pick a timeslot than it has slots, to make up for
   people who drop out. It's rounded up, so any overage above 0% gives every timeslot at
-  least one extra place (4 slots at 20% offer 5). Volunteers see the inflated space. Shift Demand shows the real
-  numbers.
+  least one extra place (4 slots at 20% offer 5). Volunteers see the inflated space. Shift
+  Demand shows the real numbers.
 - **Early access invites** let one person sign up while signup is closed. Make a link to
   send yourself, or use **Send invites by email**. Each link works once.
 - The sync status shows when the portal last answered, and any error. **Sync now** runs a

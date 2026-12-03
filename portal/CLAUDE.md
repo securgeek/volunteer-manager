@@ -20,11 +20,18 @@ python main.py -d                   # locally, same env vars required
 pytest test_portal_local.py -v      # no Postgres, no SMTP, no network needed
 ```
 
-**Quiet logs.** `QuietPolls` (in `main.py`, attached in `lifespan`) drops successful
-`GET /api/health`, `/api/sync/heartbeat` and `/api/sync/config` lines from the access log:
-the container healthcheck and the scheduler's poll, every tick. A failing one (status ≥ 400,
-e.g. a bad signature) and everything else still log. The portal keeps its own copy of the
-filter; it shares no code with the backend.
+**Access log.** `access_log.AccessLog` (ASGI middleware, added last in `main.py` so it is
+outermost; **the backend's file, copied unchanged**, and `backend/test_access_log.py` fails
+if they differ) writes one `access_log` line per request in nginx's `main` layout: client
+(`auth.client_ip`, invariant 3), time, request line, status, bytes, referer, User-Agent.
+uvicorn's own access log is off (`access_log=False`): it could only show nginx's address and
+has no User-Agent. Quoted fields are escaped as nginx does (`\xHH`), so a header can't forge a
+line; the `t=` query value (a sign-in token on the old `GET verify`) is logged as `t=***`.
+`access_log.configure()` (from `main()` only, so tests' `caplog` still sees records) prints
+the bare line. Successful `GET /api/health`, `/api/sync/heartbeat` and `/api/sync/config`
+are left out: the container healthcheck and the scheduler's poll, every tick. A failing one
+(status ≥ 400, e.g. a bad signature) and everything else still log; the paths are
+`main.py`'s `quiet_paths` argument.
 
 **Runs as uid 1001** (`appuser`), the same as the backend, since both mount `./logs` with `:U`.
 Code and packages are installed as root, so the app can read but not modify them. `/data` is
@@ -278,6 +285,11 @@ which organizers set with the title. They're checked again here (`_public_contac
 address, and `http(s)://` links with a host only, since each becomes an `href` on a public
 page and a `javascript:` link would run script there. A push without them clears them, and
 `/api/portal/branding` returns `""` for each, which the pages leave out.
+
+**Conference dates** (schema v9, release 1.1.1): `conference_dates`, free text such as
+"May 29–31, 2027", set with the title and shown centred in the pages' header. Checked again
+here (`_conference_dates`): a string of at most 60 characters with no control characters. The
+pages show it as text only. A push without it clears it, and branding returns `""`.
 
 ## Conventions
 

@@ -374,12 +374,14 @@ def build_branding(conn) -> dict:
 
     Returns:
         `app_title`, `portal_title`, `logo`, `favicon` and `header_logo` (data URLs or `None`),
-        `contact_email`, `conference_url` and `code_of_conduct_url`, plus a `content_hash`.
+        `contact_email`, `conference_url`, `code_of_conduct_url` and `conference_dates`,
+        plus a `content_hash`.
     """
     rows = {r["app_key"]: r["val"] for r in conn.execute(
         "SELECT app_key, val FROM app_kv "
         "WHERE app_key IN ('app_title', 'app_logo', 'app_favicon', 'app_header_logo', "
-        "'portal_title', 'contact_email', 'conference_url', 'code_of_conduct_url')"
+        "'portal_title', 'contact_email', 'conference_url', 'code_of_conduct_url', "
+        "'conference_dates')"
     ).fetchall()}
     # logo is the year's theme logo (the favicon is made from it); header_logo the smaller
     # one the volunteer pages show top left. A portal older than schema v4 ignores it.
@@ -394,6 +396,8 @@ def build_branding(conn) -> dict:
         "contact_email": rows.get("contact_email"),
         "conference_url": rows.get("conference_url"),
         "code_of_conduct_url": rows.get("code_of_conduct_url"),
+        # Free text for the volunteer pages' header. A portal older than schema v9 ignores it.
+        "conference_dates": rows.get("conference_dates"),
     }
     payload["content_hash"] = hashlib.sha256(
         json.dumps(payload, sort_keys=True).encode()

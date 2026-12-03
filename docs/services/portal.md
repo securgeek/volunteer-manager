@@ -141,6 +141,19 @@ stored result back, so a retry can't apply twice.
 | `POST purge_volunteers` | Delete volunteers outright, with their sessions and rate-limit counters |
 | `POST email_index` | Fill in `email_hmac` for volunteers who have only ciphertext, from values made offline with the private key |
 
+## Logs
+
+The portal writes one access-log line per request, in the same layout as the frontend's
+nginx: the volunteer's address, the time, the request, status, size, referer and browser.
+
+```
+203.0.113.5 - [02/Dec/2026:14:03:11 +0000] "POST /api/portal/request_link HTTP/1.1" 200 41 "https://…/apply/" "Mozilla/5.0 …"
+```
+
+The address is the real client, as the rate limits see it, not the frontend container. A
+sign-in token in a URL is logged as `t=***`. Successful healthchecks and the scheduler's sync
+polls are left out; a failing one is logged.
+
 ## Data
 
 SQLite at `/data/portal.db` on the `portal_data` volume, with WAL and foreign keys on. The

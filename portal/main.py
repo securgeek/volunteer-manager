@@ -14,6 +14,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 
+import access_log
 import clock
 import db
 import security_signals
@@ -23,38 +24,6 @@ from routers import auth, branding, signup, sync
 log = logging.getLogger("portal")
 
 
-class QuietPolls(logging.Filter):
-    """Drop successful polls from the access log: the container healthcheck and the
-    scheduler's sync heartbeat (heartbeat + config, every tick). They arrive every few seconds
-    and say nothing. A failing one (status >= 400) still logs, as does every other request."""
-    PATHS = {"/api/health", "/api/sync/heartbeat", "/api/sync/config"}
-
-    def filter(self, record: logging.LogRecord) -> bool:
-        """Decide whether an access-log record is written.
-
-        Args:
-            record: One uvicorn access-log record. Its `args` are `(client, method, path,
-                version, status)`.
-
-        Returns:
-            False for a successful GET of a quiet path, True for everything else.
-        """
-        try:
-            _client, method, path, _ver, status = record.args
-        except (TypeError, ValueError):
-            return True
-        return not (method == "GET" and path.split("?")[0] in self.PATHS and int(status) < 400)
-
-
-def quiet_polls() -> None:
-    """Attach QuietPolls to uvicorn's access log. Called from lifespan, which runs after
-    uvicorn has configured its loggers, so the filter isn't replaced; idempotent, since a
-    TestClient runs lifespan once per client."""
-    access = logging.getLogger("uvicorn.access")
-    if not any(isinstance(f, QuietPolls) for f in access.filters):
-        access.addFilter(QuietPolls())
-
-
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """Open and migrate the database once, before the first request.
@@ -62,7 +31,6 @@ async def lifespan(_app: FastAPI):
     Args:
         _app: The FastAPI app (unused).
     """
-    quiet_polls()
     db.configure(settings.db_path)
     log.info("portal ready: db=%s mail=%s", settings.db_path, settings.mail_backend)
     yield
@@ -108,6 +76,11 @@ app.add_middleware(
     critical_prefix="/api/sync/",
     allowed_origins=(settings.base_url, settings.admin_url),
 )
+# Added last, so outermost: it logs every request, a refusal by SecuritySignals included.
+# Successful polls are left out: the healthcheck and the scheduler's sync heartbeat
+# (heartbeat + config, every tick).
+app.add_middleware(access_log.AccessLog, client_ip=auth.client_ip,
+                   quiet_paths=("/api/health", "/api/sync/heartbeat", "/api/sync/config"))
 app.include_router(auth.router)
 app.include_router(sync.router)
 app.include_router(branding.router)
@@ -135,8 +108,10 @@ def main():
     parser.add_argument("--port", type=int, default=5001)
     args = parser.parse_args()
     logging.basicConfig(level=logging.DEBUG if args.debug else logging.INFO)
-    # workers is deliberately absent: see the module docstring.
-    uvicorn.run(app, host=args.host, port=args.port)
+    access_log.configure()
+    # workers is deliberately absent: see the module docstring. access_log=False because
+    # AccessLog writes the access log, with the client's address and browser.
+    uvicorn.run(app, host=args.host, port=args.port, access_log=False)
 
 
 if __name__ == "__main__":

@@ -614,6 +614,24 @@ def test_conference_contact_is_set_with_the_title_and_checked(app):
     _restore_title(org)
 
 
+def test_conference_dates_are_set_with_the_title_and_pushed(app):
+    org = _signed_in(app)
+    assert _client(app).get("/api/app_config").json()["conference_dates"] == ""
+    r = org.post("/api/setup/set_title", data={"title": "ExampleCon", "with_contact": "true",
+                                               "conference_dates": "  May 29–31, 2027 "})
+    assert r.status_code == 200, r.text
+    assert r.json()["conference_dates"] == "May 29–31, 2027"
+    assert _client(app).get("/api/app_config").json()["conference_dates"] == "May 29–31, 2027"
+    # Too long, or more than one line, is refused and nothing changes.
+    for bad in ("x" * 61, "May 29\nMay 31"):
+        assert org.post("/api/setup/set_title", data={
+            "title": "ExampleCon", "with_contact": "true",
+            "conference_dates": bad}).status_code == 400
+    assert _client(app).get("/api/app_config").json()["conference_dates"] == "May 29–31, 2027"
+    _restore_title(org)
+    assert _client(app).get("/api/app_config").json()["conference_dates"] == ""
+
+
 def _restore_title(org):
     """Put back the title the later tests expect (BSidesTest), with no conference contact."""
     assert org.post("/api/setup/set_title",
@@ -833,6 +851,26 @@ def test_content_is_pushed_as_saved_and_hashed():
     b = portal_sync.build_content(DB([{"app_key": "portal_invite",
                                        "val": '{"subject": "S", "body": "{{ link }}"}'}]))
     assert b["invite"] == {"subject": "S", "body": "{{ link }}"}
+    assert b["content_hash"] != a["content_hash"]
+
+
+def test_the_branding_push_carries_the_conference_dates():
+    import portal_sync
+
+    class DB:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def execute(self, *_):
+            rows = self.rows
+
+            class Cur:
+                def fetchall(self):
+                    return rows
+            return Cur()
+    a = portal_sync.build_branding(DB([]))
+    b = portal_sync.build_branding(DB([{"app_key": "conference_dates", "val": "May 29–31, 2027"}]))
+    assert a["conference_dates"] is None and b["conference_dates"] == "May 29–31, 2027"
     assert b["content_hash"] != a["content_hash"]
 
 

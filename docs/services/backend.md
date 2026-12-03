@@ -132,6 +132,11 @@ organizer can read the log itself (Admin → Audit Log). Each kind fires at most
 for the same cause, and at most 15 alerts are mailed an hour in all. The old
 free-text `logs/audit.log` (before release 1.1) is left as it was and no longer written.
 
+The access log has one line per request, in the same layout as the frontend's nginx and the
+portal: the client's address (as the audit log records it), the time, the request, status,
+size, referer and browser. A token in an invite or password-reset link is logged as
+`t=***`. The live-update stream (`/api/events`) is logged when it closes, not when it opens.
+
 Successful healthchecks are left out of the access log, and a healthy, idle backend logs
 nothing. A sync problem is logged once as a warning, and recovery as one
 `portal sync healthy` line.

@@ -1,8 +1,9 @@
 <script setup>
-// The conference's name and public contact details: the setup wizard's step, and the same
-// form inside App Settings. The contact address, website and code-of-conduct link are pushed
-// to the portal with the branding and shown on the volunteer pages; each is optional, and a
-// blank one is left off the pages. The server checks them too (routers/setup.py).
+// The conference's name, dates and public contact details: the setup wizard's step, and the
+// same form inside App Settings. The dates, contact address, website and code-of-conduct link
+// are pushed to the portal with the branding and shown on the volunteer pages (the dates in
+// the header); each is optional, and a blank one is left off the pages. The server checks
+// them too (routers/setup.py).
 import { ref, watch, onMounted } from 'vue'
 import InputText from 'primevue/inputtext'
 import Button    from 'primevue/button'
@@ -15,7 +16,8 @@ const props = defineProps({
 const emit = defineEmits(['done', 'skipped'])
 
 const title     = ref(props.currentTitle || 'Conference Scheduler')
-const contact   = ref({ contact_email: '', conference_url: '', code_of_conduct_url: '' })
+const contact   = ref({ conference_dates: '', contact_email: '', conference_url: '',
+                       code_of_conduct_url: '' })
 const error_msg = ref('')
 const loading   = ref(false)
 const saved     = ref(false)
@@ -94,6 +96,11 @@ function skip() {
                    @keyup.enter="submit" fluid />
       </div>
       <div class="field">
+        <label for="conf-dates">Conference dates</label>
+        <InputText id="conf-dates" v-model="contact.conference_dates" maxlength="60"
+                   placeholder="May 29–31, 2027" fluid />
+      </div>
+      <div class="field">
         <label for="conf-email">Contact email for volunteers</label>
         <InputText id="conf-email" v-model="contact.contact_email" type="email"
                    placeholder="volunteers@example.org" fluid />
@@ -121,6 +128,11 @@ function skip() {
       <label for="app-title">Conference name</label>
       <InputText id="app-title" v-model="title" placeholder="Conference Scheduler" fluid
                  @keyup.enter="submit" />
+    </div>
+    <div class="field">
+      <label for="app-dates">Conference dates</label>
+      <InputText id="app-dates" v-model="contact.conference_dates" maxlength="60"
+                 placeholder="May 29–31, 2027" fluid />
     </div>
     <div class="field">
       <label for="app-email">Contact email for volunteers</label>

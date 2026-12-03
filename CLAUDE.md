@@ -210,6 +210,8 @@ move a ceiling only after reading that major's changelog. Check the musllinux wh
   organizer ticks for any organizer in Admin → Users. It may be nobody (alerts are then only
   recorded, and both dialogs warn).
 - Failed password sign-ins are rate limited (`backend/CLAUDE.md` → Session and auth).
+- The access log is `access_log.py` (the **same file** in `backend/` and `portal/`; a test
+  compares them), not uvicorn's: nginx's layout, with the real client and the browser.
 - `security_signals.py` (the **same file** in `backend/` and `portal/`; a test compares them)
   watches every request for attack patterns, probing and malformed input, and refuses only a
   NUL. Portal findings reach the backend's audit log over the sync API.

@@ -10,6 +10,7 @@ backend/
 ├── ratelimit.py     ← SlidingWindow: in-memory per-key limits (sign-in, password reset)
 ├── alerts.py        ← Security alert rules over audit events; mailed through the portal
 ├── security_signals.py ← Request-watching middleware (identical copy in portal/)
+├── access_log.py    ← The access log: client, request, status, browser (identical copy in portal/)
 ├── checkin_codes.py ← Shift check-in codes (HMAC) and the early/late rule; no DB
 ├── api_auth.py      ← Export API keys: TokenChecker(scope), IP allow-lists, failure limiter
 ├── names.py         ← split_name / export_name ("Handle [First L.]")
@@ -488,15 +489,16 @@ Dockerfile lists every module it copies, this one included.
 
 ## Conference contact details (`routers/setup.py`)
 
-`POST /api/setup/set_title` also takes `contact_email`, `conference_url` and
-`code_of_conduct_url` (`CONFERENCE_FIELDS`), stored in `app_kv` beside `app_title` and pushed
-with the branding (`portal_sync.build_branding`). They're taken only with
-`with_contact=true`, all three at once, blank meaning remove: FastAPI reads an empty form field
+`POST /api/setup/set_title` also takes `contact_email`, `conference_url`,
+`code_of_conduct_url` and `conference_dates` (`CONFERENCE_FIELDS`), stored in `app_kv` beside
+`app_title` and pushed with the branding (`portal_sync.build_branding`). They're taken only
+with `with_contact=true`, all four at once, blank meaning remove: FastAPI reads an empty form field
 as missing, so "missing means unchanged" couldn't tell "clear it" from "not sent". Without the
 flag (the wizard's Skip) only the title changes. `clean_contact_email` wants one plain
 address; `clean_public_link` wants `http(s)://` with a host and no whitespace, because each
-becomes an `href` on a public page. The portal checks both again. `GET /api/app_config`
-returns them (`""` when unset).
+becomes an `href` on a public page; `clean_conference_dates` wants one line of at most 60
+characters (free text, shown in the volunteer pages' header). The portal checks all of them
+again. `GET /api/app_config` returns them (`""` when unset).
 
 The **sending** address is not one of these: it's `MAIL_SENDER` in `.env`, read by the mail
 relay and vol_mail only (`mailrelay/CLAUDE.md`).
@@ -729,6 +731,8 @@ double checkin → history row count) against a running stack; it needs a userna
   migration, against a **real Postgres** (same `TEST_PG_*` variables and schema drop). The
   database must be UTF-8, as the Postgres image's is: the test feeds `scheduler.sql` in with
   its comments.
+- `test_access_log.py` — the access-log middleware on a small app, and that the portal's
+  copy is identical. No database.
 - `test_route_prefixes.py` — no backend route under `/api/portal` (see Module layout), and
   `portal_sync.missing_settings()`. No database.
 - `test_invites.py` — invites, password reset and `users.email` against a **real Postgres**,
@@ -756,9 +760,21 @@ docker compose up --build     # full stack; backend needs the postgres service
 
 `main.py` accepts only `-d` (debug logging) and `--audit <path>`.
 
-**Quiet logs.** `QuietPolls` (in `main.py`, attached in `lifespan`) drops successful
-`GET /api/health` lines from uvicorn's access log, and the `httpx` logger is set to WARNING
-unless `-d`, so the portal sync's per-request lines are gone. A healthy idle backend logs
+**Access log.** `access_log.AccessLog` (ASGI middleware, added after `SecuritySignals` so a
+request it refuses is logged too) writes one line per request in nginx's `main` layout:
+client (`audit.client_ip`, the address the audit log uses), time, request line, status,
+bytes, referer, User-Agent. uvicorn's own access log is off (`access_log=False`): it could
+only show nginx's address and has no User-Agent. **The same file is in `portal/`**;
+`test_access_log.py` fails if the copies differ. Each app passes its `client_ip` and
+`quiet_paths`. Quoted fields are escaped as nginx does (`\xHH`), so a header can't forge a
+line, and a `t=` query value (the tokens on `invites/check` and `password_reset/check`) is
+logged as `t=***`. A line is written when the response ends, so an `/api/events` stream is
+logged when it closes. `access_log.configure()` (from `main()` only, so tests' `caplog`
+still sees records) prints the bare line, without the root logger's time and level.
+
+**Quiet logs.** Successful `GET /api/health` is left out of the access log (`quiet_paths`),
+and the `httpx` logger is set to WARNING unless `-d`, so the portal sync's per-request lines
+are gone. A healthy idle backend logs
 nothing; a missed heartbeat is `portal_sync`'s own **warning** (once, on the transition;
 repeats at debug), and recovery is one `portal sync healthy` line. The `--add_user` /
 `--export_csv` / `--add_slot` CLI flags live in the legacy `Scheduler/restAPI.py` and have no

@@ -3,11 +3,12 @@ import { ref } from 'vue'
 // Volunteer-facing side of the site. Everything here talks to /api/portal/* only, which
 // nginx routes to the portal service — never to the scheduler backend.
 
-// contact_email, conference_url and code_of_conduct_url are the organizers' (App Settings);
-// '' when unset, and the pages then leave that line out.
+// contact_email, conference_url, code_of_conduct_url and conference_dates (free text, shown
+// in the header) are the organizers' (App Settings); '' when unset, and the pages then leave
+// them out.
 const branding = ref({ title: 'Volunteer Portal', has_logo: false, has_favicon: false,
                        has_header_logo: false, contact_email: '', conference_url: '',
-                       code_of_conduct_url: '' })
+                       code_of_conduct_url: '', conference_dates: '' })
 let loaded = null
 
 function apply_favicon(href) {

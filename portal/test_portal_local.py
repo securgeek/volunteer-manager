@@ -860,6 +860,26 @@ def test_branding_carries_the_conference_contact(client):
     assert client.get("/api/portal/branding").json()["contact_email"] == ""
 
 
+def test_branding_carries_the_conference_dates(client):
+    assert client.get("/api/portal/branding").json()["conference_dates"] == ""
+    r = _signed(client, "POST", "/api/sync/branding", {
+        "op_id": "d1", "content_hash": "dh1", "app_title": "ExampleCon",
+        "conference_dates": "May 29–31, 2027"})
+    assert r.status_code == 200, r.text
+    assert client.get("/api/portal/branding").json()["conference_dates"] == "May 29–31, 2027"
+    # An older scheduler sends none: the header leaves them out.
+    _signed(client, "POST", "/api/sync/branding",
+            {"op_id": "d2", "content_hash": "dh2", "app_title": "ExampleCon"})
+    assert client.get("/api/portal/branding").json()["conference_dates"] == ""
+
+
+@pytest.mark.parametrize("value", ["x" * 61, "May 29\nMay 31", 2027, ["May 29"]])
+def test_branding_push_refuses_conference_dates_that_are_not_one_line(client, value):
+    r = _signed(client, "POST", "/api/sync/branding",
+                {"op_id": f"dd-{value!s:.10}", "app_title": "X", "conference_dates": value})
+    assert r.status_code == 400
+
+
 @pytest.mark.parametrize("field, value", [
     ("conference_url", "javascript:alert(1)"), ("code_of_conduct_url", "//evil.example/"),
     ("conference_url", "https://example.org/a b"), ("contact_email", "x@y.org\nBcc: z@y.org"),

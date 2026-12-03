@@ -1,11 +1,12 @@
 """The scheduler API's FastAPI app: routers, session middleware and startup.
 
 `app` is what uvicorn serves. Each area of the API is a router in `routers/`. Startup
-(`lifespan`) quiets the healthcheck log lines, hands the event loop to the SSE broadcaster in
+(`lifespan`) hands the event loop to the SSE broadcaster in
 `routers/events.py`, and starts the portal sync loop when the portal is configured.
 
 Run as a script, it starts uvicorn on port 5000. It takes `-d` for debug logging and `--audit
-<path>` for where the audit log goes.
+<path>` for where the audit log goes. The access log is `access_log.AccessLog`'s, not
+uvicorn's: it shows the client's address and browser.
 """
 import asyncio
 import logging
@@ -18,6 +19,7 @@ import itsdangerous
 from fastapi import FastAPI, Request
 from starlette.middleware.sessions import SessionMiddleware
 
+import access_log
 import alerts
 import audit
 import db as _db
@@ -26,38 +28,6 @@ import portal_sync
 from routers import (auth, schedule, volunteers, users, email_keys, setup, events, radios,
                     portal_admin, passkeys, invites, password_reset, checkin, api_tokens,
                     export, email_template, portal_content, audit_log)
-
-
-class QuietPolls(logging.Filter):
-    """Drop successful container healthchecks from the access log. They arrive every few
-    seconds and say nothing. A failing one (status >= 400) still logs, as does every other
-    request. (The portal has its own copy, which also drops the sync heartbeat.)"""
-    PATHS = {"/api/health"}
-
-    def filter(self, record: logging.LogRecord) -> bool:
-        """Decide whether an access-log record is written.
-
-        Args:
-            record: One uvicorn access-log record. Its `args` are `(client, method, path,
-                version, status)`.
-
-        Returns:
-            False for a successful GET of a healthcheck path, True for everything else.
-        """
-        try:
-            _client, method, path, _ver, status = record.args
-        except (TypeError, ValueError):
-            return True
-        return not (method == "GET" and path.split("?")[0] in self.PATHS and int(status) < 400)
-
-
-def quiet_polls() -> None:
-    """Attach QuietPolls to uvicorn's access log. Called from lifespan, which runs after
-    uvicorn has configured its loggers, so the filter isn't replaced; idempotent, since a
-    TestClient runs lifespan once per client."""
-    access = logging.getLogger("uvicorn.access")
-    if not any(isinstance(f, QuietPolls) for f in access.filters):
-        access.addFilter(QuietPolls())
 
 
 log = logging.getLogger("main")
@@ -96,7 +66,6 @@ async def lifespan(app: FastAPI):
     Yields:
         Control to FastAPI while the app runs.
     """
-    quiet_polls()
     loop = asyncio.get_running_loop()
     events.set_loop(loop)
     # No-op unless PORTAL_SYNC_URL and the sync keys are set, so a deployment without a
@@ -169,6 +138,9 @@ app.add_middleware(
     allowed_origins=tuple(o.strip() for o in (os.getenv("ADMIN_PUBLIC_URL", ""),
                                                os.getenv("PORTAL_PUBLIC_URL", ""))),
 )
+# Outside SecuritySignals, so a request it refuses is logged too. Successful healthchecks
+# are left out: they arrive every few seconds and say nothing.
+app.add_middleware(access_log.AccessLog, client_ip=audit.client_ip, quiet_paths=("/api/health",))
 
 @app.get("/api/health")
 def health():
@@ -222,6 +194,7 @@ if __name__ == "__main__":
     # and what each cycle pushed or pulled. -d brings the per-request lines back.
     if not args.d:
         logging.getLogger("httpx").setLevel(logging.WARNING)
+    access_log.configure()
 
     tmp = _db.open_db()
     app_sec   = _db.get_app_kv(tmp, 'app_secret', secrets.token_hex)
@@ -235,5 +208,6 @@ if __name__ == "__main__":
     # timeout_graceful_shutdown: open /api/events SSE streams never finish, so without it a
     # stop waits for them until podman's 10s SIGKILL. Clients reconnect on their own.
     # host: all interfaces inside the container; compose.yml decides what reaches it.
+    # access_log=False: AccessLog writes the access log, with the client and browser.
     uvicorn.run(app, host="0.0.0.0", port=5000, log_level="debug" if args.d else "info",  # nosec B104
-                timeout_graceful_shutdown=3)
+                timeout_graceful_shutdown=3, access_log=False)

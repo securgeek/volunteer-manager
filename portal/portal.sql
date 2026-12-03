@@ -171,6 +171,7 @@ CREATE TABLE IF NOT EXISTS branding (
     contact_email       TEXT,   -- v6: the conference's public contact address and links
     conference_url      TEXT,
     code_of_conduct_url TEXT,
+    conference_dates    TEXT,   -- v9 (1.1.1): free text for the pages' header
     content_hash  TEXT,
     pushed_at     TEXT
 );

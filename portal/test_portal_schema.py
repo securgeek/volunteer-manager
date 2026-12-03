@@ -97,7 +97,17 @@ def test_1_1_adds_the_security_events_table_to_a_1_0_database(dbm, tmp_path):
     dbm.migrate(conn)
     conn.execute("DROP TABLE portal_security_events")
     conn.execute("PRAGMA user_version = 7")
-    assert dbm.migrate(conn) == 8
+    assert dbm.migrate(conn) == dbm.PORTAL_SCHEMA_VERSION
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert "portal_security_events" in tables
-    dbm.migrate(conn)                                       # in progress: re-runs cleanly
+    dbm.migrate(conn)                                       # re-runs cleanly
+
+
+def test_1_1_1_adds_the_conference_dates_to_a_1_1_database(dbm, tmp_path):
+    conn = dbm.connect(str(tmp_path / "p.db"))
+    dbm.migrate(conn)
+    conn.execute("ALTER TABLE branding DROP COLUMN conference_dates")
+    conn.execute("PRAGMA user_version = 8")
+    assert dbm.migrate(conn) == 9
+    assert "conference_dates" in {r[1] for r in conn.execute("PRAGMA table_info(branding)")}
+    assert dbm.migrate(conn) == 9                           # in progress: re-runs cleanly

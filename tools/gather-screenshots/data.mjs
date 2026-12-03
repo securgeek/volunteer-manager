@@ -4,6 +4,7 @@ export const ORGANIZER = { username: 'organizer', password: 'demo-password-1' }
 
 export const CONFERENCE = {
   title: 'DemoCon 2027',
+  conference_dates: 'May 29–30, 2027',
   contact_email: 'volunteers@example.org',
   conference_url: 'https://example.org/',
   code_of_conduct_url: 'https://example.org/code-of-conduct',
