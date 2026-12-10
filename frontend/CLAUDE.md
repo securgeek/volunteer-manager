@@ -457,7 +457,11 @@ out per `Retry-After` and retried, not failed. Failed and unsent people can be p
 box to try again. Each send makes its own invite server-side, so a stopped batch leaves no
 unmailed invites.
 
-`ApplyHome` disables **Get started** unless `signup/status` is `open`. Organizers open signup
+`ApplyHome` disables **Get started** unless `signup/status` is `open`, and when it's `full`
+replaces the button with an "All Volunteer Slots are Full" notice (`full` is the portal's
+`signup_state` rule: no two open shifts that can be picked together). Below the cards it lists
+the shifts from the public `timeslots`, by day, each tagged Open or Full, before anyone signs
+in; hidden while `closed`. No counts there: `remaining` includes the overbooking margin. Organizers open signup
 with the switch in **Admin → Volunteer Portal** (`PortalStatus.vue`), which lists what's
 missing (email key, shifts with space) when it can't take anyone yet, shows the shifts as
 volunteers see them, and holds the **Overbook by N%** setting; and approve in **Admin → Pending

@@ -51,6 +51,11 @@ In short:
   scanner, for a volunteer without their schedule email. Each match lists their shifts with
   whether each is checked in (kept live, including check-ins at another desk), marks the one
   starting nearest now as **Next**, and checks in with the same early/late confirm as a scan.
+- **Shift list on the volunteer home page.** `/apply/` now lists every volunteer shift by
+  day, each marked **Open** or **Full**, so people can see what's available before signing
+  up or signing in. It's hidden while signup is closed. When no two open shifts can be
+  picked together, **Get started** is replaced by an **All Volunteer Slots are Full**
+  notice. The portal refuses a signup on the same rule.
 - **Portal load test** (`tools/portal_loadtest/`). Simulated volunteers, 200 by default, each
   complete a whole application at once (landing page to `/me`), with their own cookies and
   client address, so the real rate limits stay on. Needs `MAIL_BACKEND=file`; the magic links
